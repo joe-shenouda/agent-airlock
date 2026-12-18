@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-18
+
 ### Changed
 
 - Restored the PEP 517 build-system floor to setuptools>=68.0 so offline `--no-deps` installs keep working; Dependabot now ignores setuptools and wheel bumps.
