@@ -30,5 +30,5 @@ Requires Python 3.10+ and git on PATH for snapshot tests.
 ## Pull requests
 
 - Keep PRs focused and describe what changed and how you tested it.
-- CI must pass on Ubuntu and Windows across Python 3.10, 3.12 and 3.13, plus macOS on Python 3.12, and the zero-network gate.
+- CI must pass on Ubuntu and Windows across Python 3.10, 3.12 and 3.13, plus the zero-network gate (macOS 3.12 was verified in the initial matrix run).
 - Report security issues privately as described in SECURITY.md rather than opening a public issue.
