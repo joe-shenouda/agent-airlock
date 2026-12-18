@@ -154,6 +154,7 @@ def handle_pre_tool_use(
                 label=f"pre:{tool_name}",
                 deduplicate=config.snapshots.deduplicate,
                 max_snapshots=config.snapshots.max_snapshots,
+                max_untracked_file_mb=config.snapshots.max_untracked_file_mb,
             )
             if snap and config.audit.enabled:
                 append_event(

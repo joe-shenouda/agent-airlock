@@ -21,22 +21,45 @@ def _compute_entry_hash(prev_hash: str, payload: dict[str, Any]) -> str:
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
     return hashlib.sha256(f"{prev_hash}\n{canonical}".encode("utf-8")).hexdigest()
 
-def _read_last_hash(log_file: Path) -> str:
+def _chain_tail(log_file: Path) -> tuple[int, str]:
+    """Return (non-empty record count, last entry hash or GENESIS_HASH)."""
     if not log_file.is_file():
-        return GENESIS_HASH
-    last_line = ""
+        return 0, GENESIS_HASH
+    count = 0
+    last_hash = GENESIS_HASH
     with log_file.open("r", encoding="utf-8") as fh:
         for line in fh:
             stripped = line.strip()
-            if stripped:
-                last_line = stripped
-    if not last_line:
-        return GENESIS_HASH
+            if not stripped:
+                continue
+            count += 1
+            try:
+                record = json.loads(stripped)
+                last_hash = str(record.get("entry_hash", GENESIS_HASH))
+            except json.JSONDecodeError:
+                last_hash = GENESIS_HASH
+    return count, last_hash
+
+def _anchor_path(log_file: Path) -> Path:
+    return log_file.with_name(log_file.name + ".head")
+
+def _write_anchor(log_file: Path, entries: int, entry_hash: str) -> None:
+    anchor = _anchor_path(log_file)
+    anchor.parent.mkdir(parents=True, exist_ok=True)
+    tmp = anchor.with_name(anchor.name + ".tmp")
+    payload = json.dumps({"entries": entries, "entry_hash": entry_hash}, sort_keys=True) + "\n"
+    tmp.write_text(payload, encoding="utf-8")
+    tmp.replace(anchor)
+
+def _read_anchor(log_file: Path) -> dict[str, Any] | None:
+    anchor = _anchor_path(log_file)
+    if not anchor.is_file():
+        return None
     try:
-        record = json.loads(last_line)
-        return str(record.get("entry_hash", GENESIS_HASH))
-    except json.JSONDecodeError:
-        return GENESIS_HASH
+        data = json.loads(anchor.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
 
 def append_event(
     log_file: Path,
@@ -49,7 +72,7 @@ def append_event(
 ) -> dict[str, Any]:
     """Append a hash-chained event to the local audit ledger."""
     log_file.parent.mkdir(parents=True, exist_ok=True)
-    prev_hash = _read_last_hash(log_file)
+    prev_count, prev_hash = _chain_tail(log_file)
 
     payload: dict[str, Any] = {
         "ts": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
@@ -68,6 +91,7 @@ def append_event(
 
     with log_file.open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(record, sort_keys=True, ensure_ascii=True) + "\n")
+    _write_anchor(log_file, prev_count + 1, entry_hash)
     return record
 
 def read_events(log_file: Path, limit: int = 50) -> list[dict[str, Any]]:
@@ -84,6 +108,13 @@ def read_events(log_file: Path, limit: int = 50) -> list[dict[str, Any]]:
 def verify_chain(log_file: Path) -> AuditVerification:
     """Recompute every SHA-256 link in the audit log to detect deletions or tampering."""
     if not log_file.is_file():
+        anchor = _read_anchor(log_file)
+        if anchor is not None and anchor.get("entries", 0) != 0:
+            return AuditVerification(
+                ok=False,
+                entries_checked=0,
+                error="Audit log is missing but its head anchor expects entries",
+            )
         return AuditVerification(ok=True, entries_checked=0)
 
     expected_prev = GENESIS_HASH
@@ -126,4 +157,27 @@ def verify_chain(log_file: Path) -> AuditVerification:
             expected_prev = recomputed
             count += 1
 
+    anchor = _read_anchor(log_file)
+    if anchor is None:
+        if count > 0:
+            return AuditVerification(
+                ok=False,
+                entries_checked=count,
+                error=f"Missing audit head anchor for {count} entries (log truncated or anchor removed)",
+            )
+        return AuditVerification(ok=True, entries_checked=count)
+
+    anchor_entries = anchor.get("entries")
+    anchor_hash = anchor.get("entry_hash")
+    if anchor_entries != count or anchor_hash != expected_prev:
+        return AuditVerification(
+            ok=False,
+            entries_checked=count,
+            error=(
+                "Audit head anchor mismatch: log has "
+                f"{count} entries ending in {expected_prev[:12]}..., anchor expects "
+                f"{anchor_entries} entries ending in {str(anchor_hash)[:12]}... "
+                "(tail deleted or log truncated)"
+            ),
+        )
     return AuditVerification(ok=True, entries_checked=count)

@@ -34,3 +34,29 @@ class TestAuditLedger(unittest.TestCase):
         res = verify_chain(self.log)
         self.assertFalse(res.ok)
         self.assertIn("hash mismatch", res.error or "")
+
+    def test_detects_tail_deletion_via_head_anchor(self) -> None:
+        for idx in range(3):
+            append_event(
+                self.log,
+                source="hook",
+                event_type="Bash",
+                action="allow",
+                subject=f"event-{idx}",
+            )
+
+        lines = self.log.read_text(encoding="utf-8").splitlines()
+        self.log.write_text("\n".join(lines[:-1]) + "\n", encoding="utf-8")
+
+        res = verify_chain(self.log)
+        self.assertFalse(res.ok)
+        self.assertEqual(res.entries_checked, 2)
+        self.assertIn("anchor", res.error or "")
+
+    def test_detects_whole_log_deletion_while_anchor_remains(self) -> None:
+        append_event(self.log, source="hook", event_type="Bash", action="allow", subject="only")
+        self.log.unlink()
+
+        res = verify_chain(self.log)
+        self.assertFalse(res.ok)
+        self.assertIn("missing", res.error or "")

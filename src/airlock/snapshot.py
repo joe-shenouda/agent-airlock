@@ -109,6 +109,7 @@ def create_snapshot(
     label: str = "pre-tool",
     deduplicate: bool = True,
     max_snapshots: int = 50,
+    max_untracked_file_mb: int = 25,
     run_git: RunGitFn = _default_run_git,
 ) -> SnapshotMeta | None:
     """Capture tracked + untracked workspace state into refs/airlock/snapshots/<id>."""
@@ -127,12 +128,37 @@ def create_snapshot(
             "GIT_COMMITTER_EMAIL": "airlock@local",
         }
 
+        oversized_untracked: list[str] = []
+        if max_untracked_file_mb > 0:
+            ls_proc = run_git(
+                ["ls-files", "--others", "--exclude-standard", "-z"],
+                cwd=repo_root,
+            )
+            limit_bytes = max_untracked_file_mb * 1024 * 1024
+            if ls_proc.returncode == 0:
+                for rel in ls_proc.stdout.split("\0"):
+                    if not rel:
+                        continue
+                    try:
+                        size = (repo_root / rel).lstat().st_size
+                    except OSError:
+                        continue
+                    if size > limit_bytes:
+                        oversized_untracked.append(rel)
+
         _git_checked(
             ["add", "-A", "--", ".", ":(exclude).airlock"],
             cwd=repo_root,
             run_git=run_git,
             env=idx_env,
         )
+        for rel in oversized_untracked:
+            _git_checked(
+                ["rm", "--cached", "--ignore-unmatch", "--", f":(literal){rel}"],
+                cwd=repo_root,
+                run_git=run_git,
+                env=idx_env,
+            )
         tree_oid = _git_checked(["write-tree"], cwd=repo_root, run_git=run_git, env=idx_env)
 
         existing = list_snapshots(repo_root, run_git=run_git)
@@ -174,6 +200,7 @@ def restore_snapshot(
     *,
     snap_id: str | None = None,
     save_safety_backup: bool = True,
+    max_untracked_file_mb: int = 25,
     run_git: RunGitFn = _default_run_git,
 ) -> SnapshotMeta:
     """Restore the working tree to a shadow snapshot without mutating HEAD or .git/index."""
@@ -198,6 +225,7 @@ def restore_snapshot(
             repo_root,
             label=f"pre-undo->{target.snap_id}",
             deduplicate=True,
+            max_untracked_file_mb=max_untracked_file_mb,
             run_git=run_git,
         )
 
@@ -259,7 +287,23 @@ def diff_snapshot(
     if target is None:
         raise SnapshotError(f"Snapshot not found: {snap_id}")
 
-    return _git_checked(["diff", target.tree_oid], cwd=repo_root, run_git=run_git)
+    fd, tmp_index = tempfile.mkstemp(prefix="airlock-diff-")
+    os.close(fd)
+    os.unlink(tmp_index)
+    try:
+        idx_env = {"GIT_INDEX_FILE": tmp_index}
+        _git_checked(
+            ["add", "-A", "--", ".", ":(exclude).airlock"],
+            cwd=repo_root,
+            run_git=run_git,
+            env=idx_env,
+        )
+        current_tree = _git_checked(["write-tree"], cwd=repo_root, run_git=run_git, env=idx_env)
+    finally:
+        if os.path.exists(tmp_index):
+            os.unlink(tmp_index)
+
+    return _git_checked(["diff", target.tree_oid, current_tree], cwd=repo_root, run_git=run_git)
 
 def prune_snapshots(
     workspace_root: Path,

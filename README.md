@@ -175,7 +175,7 @@ log_path = ".airlock/audit.jsonl"
 
 ## Shadow time-machine
 
-Before every allowed mutating tool call (and before manual `airlock snap`), agent-airlock captures the whole workspace, including untracked files, as a hidden Git snapshot:
+Before every allowed mutating tool call (and before manual `airlock snap`), agent-airlock captures the workspace, including untracked files, as a hidden Git snapshot:
 
 ```bash
 airlock snap --label "before refactor"
@@ -187,6 +187,8 @@ airlock undo
 - Snapshots are stored as commits under `refs/airlock/snapshots/<id>` and are never pushed by a normal `git push`.
 - Staging is done in a temporary `GIT_INDEX_FILE`, so your real `.git/index` and `HEAD` are untouched.
 - `airlock undo` takes a pre-undo safety snapshot first, then restores tracked and untracked files and removes files created since the snapshot.
+- `airlock diff` compares the snapshot against the current working tree, including untracked files, using a temporary index.
+- Untracked files larger than `max_untracked_file_mb` (default 25) are skipped during snapshotting so large build artifacts do not slow down every tool call.
 - `.airlock/` is excluded from snapshots.
 - Outside a Git repository, snapshots skip silently and the firewall still runs.
 
@@ -218,7 +220,7 @@ The proxy forwards JSON-RPC 2.0 frames over stdio and:
 
 ## Audit ledger
 
-Every firewall decision, snapshot, and secret redaction is appended to `.airlock/audit.jsonl`. Each line stores `prev_hash`, the canonical payload, and `entry_hash = SHA256(prev_hash + "\n" + canonical_json(payload))`, anchored at 64 zeros. Editing, deleting, or reordering any record breaks the chain.
+Every firewall decision and secret redaction (plus hook-triggered snapshots) is appended to `.airlock/audit.jsonl`. Each line stores `prev_hash`, the canonical payload, and `entry_hash = SHA256(prev_hash + "\n" + canonical_json(payload))`, anchored at 64 zeros. A companion `.airlock/audit.jsonl.head` anchor records the entry count and latest hash, so editing, reordering, mid-chain deletion, and tail truncation are all detected by `airlock verify-log`. Deleting or altering only the log cannot hide the change; an attacker who can modify or remove both the log and its anchor can still hide events or recompute the chain, so treat the ledger as tamper-evident rather than tamper-proof.
 
 ```bash
 airlock log
@@ -231,7 +233,7 @@ airlock verify-log
 python -m unittest discover -s tests -v
 ```
 
-The suite covers all firewall rules, TOML config parsing (including the Python 3.10 fallback parser), hook handling and idempotent installation, the live stdio MCP proxy, audit tamper detection, and live-Git rollback. CI runs it on Ubuntu, macOS, and Windows across Python 3.10, 3.12, and 3.13, plus a zero-network import gate over `src/airlock/`.
+The 23-test suite covers all firewall rules, TOML config parsing (including the Python 3.10 fallback parser), hook handling and idempotent installation, the live stdio MCP proxy, audit tamper and truncation detection, snapshot diffing and size limits, and live-Git rollback. CI runs it on Ubuntu, macOS, and Windows across Python 3.10, 3.12, and 3.13, plus a zero-network import gate over `src/airlock/`.
 
 ## Security boundaries
 
@@ -240,6 +242,7 @@ agent-airlock is a user-space policy firewall and shadow snapshot layer, not an 
 - Static command inspection resists common evasions (pipeline chaining, `shlex` tokenization, `base64 -d | sh`, `eval`, `${IFS}`, path traversal), but arbitrary compiled binaries launched outside hooked tool boundaries need OS-level confinement.
 - Rule AL006 blocks agent processes from modifying `.claude/settings*.json`, `.codex/hooks.json`, `.codex/config.toml`, and `.airlock.toml`.
 - The Claude/Codex hook layer only protects tool calls that pass through those hooks; the MCP proxy only protects servers launched through `airlock wrap`.
+- The audit hash chain and head anchor have no secret key. They detect accidental or partial tampering, but a local process with write access to `.airlock/` can recompute the whole chain.
 
 See [SECURITY.md](SECURITY.md) for the full threat model and guarantees.
 

@@ -135,6 +135,7 @@ class StdioMcpProxy:
                         label=f"pre-mcp:{tool_name}",
                         deduplicate=self.config.snapshots.deduplicate,
                         max_snapshots=self.config.snapshots.max_snapshots,
+                        max_untracked_file_mb=self.config.snapshots.max_untracked_file_mb,
                     )
                 except SnapshotError:
                     pass
@@ -260,6 +261,11 @@ class StdioMcpProxy:
             except subprocess.TimeoutExpired:
                 proc.terminate()
                 proc.wait(timeout=2.0)
+            for stream in (proc.stdout, proc.stderr):
+                try:
+                    stream.close()
+                except OSError:
+                    pass
 
         return proc.returncode or 0
 

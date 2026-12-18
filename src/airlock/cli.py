@@ -95,6 +95,7 @@ def _cmd_snap(args: argparse.Namespace) -> int:
             label=args.label,
             deduplicate=not args.force,
             max_snapshots=config.snapshots.max_snapshots,
+            max_untracked_file_mb=config.snapshots.max_untracked_file_mb,
         )
     except SnapshotError as exc:
         sys.stderr.write(f"Snapshot error: {exc}\n")
@@ -120,11 +121,13 @@ def _cmd_snapshots(args: argparse.Namespace) -> int:
 
 def _cmd_undo(args: argparse.Namespace) -> int:
     root = Path(args.root).resolve()
+    config = load_config(root)
     try:
         restored = restore_snapshot(
             root,
             snap_id=args.snap_id,
             save_safety_backup=not args.no_backup,
+            max_untracked_file_mb=config.snapshots.max_untracked_file_mb,
         )
     except SnapshotError as exc:
         sys.stderr.write(f"Undo failed: {exc}\n")

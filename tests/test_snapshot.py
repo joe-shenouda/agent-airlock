@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from airlock.snapshot import REF_PREFIX, create_snapshot, restore_snapshot
+from airlock.snapshot import REF_PREFIX, create_snapshot, diff_snapshot, restore_snapshot
 
 class TestShadowSnapshotEngine(unittest.TestCase):
     def setUp(self) -> None:
@@ -70,3 +70,52 @@ class TestShadowSnapshotEngine(unittest.TestCase):
             ["git", "rev-list", "--count", "HEAD"], cwd=self.root, text=True
         ).strip()
         self.assertEqual(log_count, "1")
+
+    @unittest.skipUnless(shutil.which("git"), "Live git binary required")
+    def test_diff_includes_untracked_changes_without_false_deletions(self) -> None:
+        subprocess.run(["git", "init"], cwd=self.root, check=True, capture_output=True)
+        subprocess.run(["git", "config", "user.email", "dev@local"], cwd=self.root, check=True)
+        subprocess.run(["git", "config", "user.name", "Dev"], cwd=self.root, check=True)
+
+        app = self.root / "app.py"
+        app.write_text("print('v1')\n", encoding="utf-8")
+        subprocess.run(["git", "add", "app.py"], cwd=self.root, check=True)
+        subprocess.run(["git", "commit", "-m", "init"], cwd=self.root, check=True, capture_output=True)
+
+        notes = self.root / "notes.txt"
+        notes.write_text("untracked but unchanged\n", encoding="utf-8")
+        snap = create_snapshot(self.root, label="pre:Bash")
+        self.assertIsNotNone(snap)
+
+        app.write_text("print('v2')\n", encoding="utf-8")
+        junk = self.root / "junk.tmp"
+        junk.write_text("junk\n", encoding="utf-8")
+
+        out = diff_snapshot(self.root)
+        self.assertIn("app.py", out)
+        self.assertIn("junk.tmp", out)
+        self.assertNotIn("notes.txt", out)
+        self.assertIn("-print('v1')", out)
+        self.assertIn("+print('v2')", out)
+
+    @unittest.skipUnless(shutil.which("git"), "Live git binary required")
+    def test_oversized_untracked_file_is_excluded_from_snapshot(self) -> None:
+        subprocess.run(["git", "init"], cwd=self.root, check=True, capture_output=True)
+        subprocess.run(["git", "config", "user.email", "dev@local"], cwd=self.root, check=True)
+        subprocess.run(["git", "config", "user.name", "Dev"], cwd=self.root, check=True)
+
+        (self.root / "small.txt").write_text("ok\n", encoding="utf-8")
+        big = self.root / "big.bin"
+        big.write_bytes(b"x" * (1024 * 1024 + 1))
+
+        snap = create_snapshot(self.root, label="size-limit", max_untracked_file_mb=1)
+        self.assertIsNotNone(snap)
+        assert snap is not None
+        tree = subprocess.check_output(
+            ["git", "ls-tree", "-r", "--name-only", snap.tree_oid],
+            cwd=self.root,
+            text=True,
+        ).splitlines()
+        self.assertIn("small.txt", tree)
+        self.assertNotIn("big.bin", tree)
+        self.assertTrue(big.exists())
