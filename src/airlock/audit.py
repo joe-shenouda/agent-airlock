@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -48,8 +49,16 @@ def _write_anchor(log_file: Path, entries: int, entry_hash: str) -> None:
     anchor.parent.mkdir(parents=True, exist_ok=True)
     tmp = anchor.with_name(anchor.name + ".tmp")
     payload = json.dumps({"entries": entries, "entry_hash": entry_hash}, sort_keys=True) + "\n"
-    tmp.write_text(payload, encoding="utf-8")
-    tmp.replace(anchor)
+    # On Windows a just-written file can be briefly locked (WinError 32); retry the atomic replace.
+    for attempt in range(6):
+        try:
+            tmp.write_text(payload, encoding="utf-8")
+            tmp.replace(anchor)
+            return
+        except PermissionError:
+            if attempt == 5:
+                raise
+            time.sleep(0.02 * (attempt + 1))
 
 def _read_anchor(log_file: Path) -> dict[str, Any] | None:
     anchor = _anchor_path(log_file)
