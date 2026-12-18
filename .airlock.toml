@@ -1,0 +1,47 @@
+# Default project configuration for agent-airlock
+# Place in your repository root as .airlock.toml
+
+[firewall]
+# "enforce" blocks CRITICAL and HIGH rules; "audit" logs without blocking
+mode = "enforce"
+# Minimum severity that blocks execution: "CRITICAL" or "HIGH"
+block_level = "HIGH"
+# Fail closed if the policy engine encounters a malformed hook payload
+fail_closed = true
+# Extra protected path globs (merged with built-in secret defaults)
+protected_paths = [
+    ".env",
+    ".env.*",
+    "*.pem",
+    "*.key",
+    "id_rsa*",
+    "id_ed25519*",
+    "secrets/**",
+    ".claude/settings*.json",
+    ".codex/hooks.json",
+]
+# Explicit rule IDs to suppress (e.g. ["AL009"])
+disabled_rules = []
+# Exact command prefixes explicitly trusted in this repo
+allowed_command_prefixes = []
+
+[snapshots]
+enabled = true
+# Maximum shadow snapshots retained under refs/airlock/snapshots/*
+max_snapshots = 50
+# Skip taking a snapshot if the workspace tree hash matches the previous snapshot
+deduplicate = true
+# Maximum individual untracked file size (MB)
+max_untracked_file_mb = 25
+
+[mcp]
+# Scan MCP tool outputs and redact leaked secrets before returning to the LLM
+redact_response_secrets = true
+# Take a shadow snapshot before MCP tools whose name matches mutating verbs
+snapshot_mutating_tools = true
+# Block MCP tool calls that reference paths outside the workspace root
+enforce_workspace_boundary = true
+
+[audit]
+enabled = true
+log_path = ".airlock/audit.jsonl"
