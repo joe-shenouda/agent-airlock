@@ -4,11 +4,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-18
+
 ### Added
 
 - `airlock wrap --dry-run [--json]` previews MCP firewall decisions (ALLOW/BLOCK, action and matched rule IDs per line) for newline-delimited JSON-RPC frames on stdin using the configured policy, without launching the server command, taking snapshots, writing audit events, or echoing frame contents. Exits `2` if any frame would be blocked.
-
-## [0.1.1] - 2026-12-18
 
 ### Changed
 
