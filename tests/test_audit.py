@@ -60,3 +60,21 @@ class TestAuditLedger(unittest.TestCase):
         res = verify_chain(self.log)
         self.assertFalse(res.ok)
         self.assertIn("missing", res.error or "")
+
+    def test_write_anchor_retries_transient_permission_error(self) -> None:
+        from unittest import mock
+
+        original_replace = Path.replace
+        calls = {"count": 0}
+
+        def flaky_replace(self_path, target):
+            calls["count"] += 1
+            if calls["count"] == 1:
+                raise PermissionError(13, "file locked", str(self_path))
+            return original_replace(self_path, target)
+
+        with mock.patch.object(Path, "replace", flaky_replace):
+            append_event(self.log, source="hook", event_type="Bash", action="block", subject="cat .env")
+
+        self.assertEqual(calls["count"], 2)
+        self.assertTrue(verify_chain(self.log).ok)
