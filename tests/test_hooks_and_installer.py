@@ -4,11 +4,13 @@ import io
 import json
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from airlock.hooks import handle_pre_tool_use, handle_stop_hook
 from airlock.installer import (
     ensure_project_scaffold,
+    resolve_default_command_prefix,
     install_claude_hooks,
     install_codex_hooks,
     uninstall_hooks,
@@ -98,3 +100,19 @@ class TestHooksAndInstaller(unittest.TestCase):
         uninstall_hooks(self.root)
         claude_after = json.loads(claude_p.read_text(encoding="utf-8"))
         self.assertNotIn("PreToolUse", claude_after.get("hooks", {}))
+
+    def test_resolve_default_command_prefix_uses_path_or_python_module(self) -> None:
+        with mock.patch("airlock.installer.shutil.which", return_value="/opt/venv/bin/airlock"):
+            self.assertEqual(resolve_default_command_prefix(), "/opt/venv/bin/airlock")
+        with mock.patch("airlock.installer.shutil.which", return_value=None):
+            prefix = resolve_default_command_prefix()
+            self.assertIn("-m airlock", prefix)
+            self.assertIn("python", prefix.lower())
+
+    def test_install_with_resolved_prefix_writes_executable_hook(self) -> None:
+        with mock.patch("airlock.installer.shutil.which", return_value="/opt/venv/bin/airlock"):
+            prefix = resolve_default_command_prefix()
+        claude_p = install_claude_hooks(self.root, command_prefix=prefix)
+        data = json.loads(claude_p.read_text(encoding="utf-8"))
+        cmd = data["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+        self.assertTrue(cmd.startswith("/opt/venv/bin/airlock hook pre-tool-use"))

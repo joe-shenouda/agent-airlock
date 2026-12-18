@@ -1,9 +1,9 @@
 [build-system]
-requires = ["setuptools>=84.2.1"]
+requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "agent-airlock"
+name = "agent-airlock-cli"
 version = "0.1.0"
 description = "Local-first firewall, secret exfiltration guard, stdio MCP proxy, and hidden-git shadow time-machine for AI coding agents."
 readme = "README.md"

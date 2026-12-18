@@ -14,6 +14,7 @@ from airlock.config import load_config
 from airlock.hooks import handle_pre_tool_use, handle_stop_hook
 from airlock.installer import (
     ensure_project_scaffold,
+    resolve_default_command_prefix,
     install_claude_hooks,
     install_codex_hooks,
     uninstall_hooks,
@@ -35,11 +36,12 @@ def _cmd_init(args: argparse.Namespace) -> int:
     root = Path(args.root).resolve()
     targets = set(args.agent) if args.agent else {"claude", "codex"}
     scaffolded = ensure_project_scaffold(root)
+    command_prefix = args.command_prefix or resolve_default_command_prefix()
     installed: list[Path] = []
     if "claude" in targets:
-        installed.append(install_claude_hooks(root, command_prefix=args.command_prefix))
+        installed.append(install_claude_hooks(root, command_prefix=command_prefix))
     if "codex" in targets:
-        installed.append(install_codex_hooks(root, command_prefix=args.command_prefix))
+        installed.append(install_codex_hooks(root, command_prefix=command_prefix))
 
     print(f"agent-airlock v{__version__} initialized in {root}")
     for p in scaffolded:
@@ -233,7 +235,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_init = sub.add_parser("init", help="Install Airlock hooks and scaffold .airlock.toml")
     p_init.add_argument("--root", default=".")
     p_init.add_argument("--agent", action="append", choices=["claude", "codex"])
-    p_init.add_argument("--command-prefix", default="airlock")
+    p_init.add_argument("--command-prefix", default=None, help="Override the airlock executable prefix written into hooks")
     p_init.set_defaults(func=_cmd_init)
 
     p_un = sub.add_parser("uninstall", help="Remove Airlock hooks from .claude and .codex")

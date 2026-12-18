@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- Restored the PEP 517 build-system floor to setuptools>=68.0 so offline `--no-deps` installs keep working; Dependabot now ignores setuptools and wheel bumps.
+- Dependabot auto-merge now matches the real fetch-metadata update-type values and only auto-merges patch and minor updates (never major).
+- `airlock init` now resolves the installed `airlock` executable path (shlex-quoted, with `python -m airlock` fallback) when `--command-prefix` is not given, so hooks work inside virtualenvs and GUI terminals.
+- Distribution name set to `agent-airlock-cli` because `agent-airlock` on PyPI is owned by an unrelated project; added a PyPI OIDC trusted publishing workflow and README rewrite.
+
 ## [0.1.0] - 2026-12-18
 
 ### Added
