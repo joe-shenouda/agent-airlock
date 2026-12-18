@@ -7,15 +7,17 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
-from typing import Any, TextIO
+from typing import Any, Iterable, Iterator, TextIO
 
 from airlock.audit import append_event
 from airlock.config import AirlockConfig, load_config
-from airlock.policy import evaluate_file_operation, evaluate_mcp_tool_call
+from airlock.policy import PolicyDecision, evaluate_file_operation, evaluate_mcp_tool_call
 from airlock.rules import redact_secrets
 from airlock.snapshot import SnapshotError, create_snapshot
 
 JSONRPC_BLOCKED_CODE = -32001
+
+INSPECTED_METHODS = ("tools/call", "resources/read")
 
 MUTATING_TOOL_VERBS = (
     "write",
@@ -49,6 +51,89 @@ def _redact_json_value(value: Any, hits_out: list[str]) -> Any:
     if isinstance(value, dict):
         return {k: _redact_json_value(v, hits_out) for k, v in value.items()}
     return value
+
+def _frame_params(msg: dict[str, Any]) -> dict[str, Any]:
+    params = msg.get("params")
+    return params if isinstance(params, dict) else {}
+
+def evaluate_client_frame(
+    msg: dict[str, Any],
+    config: AirlockConfig,
+) -> tuple[str, PolicyDecision] | None:
+    """Evaluate a client JSON-RPC frame against the firewall with no side effects.
+
+    Returns ``(audit_subject, decision)`` for inspected frames, or None when the proxy
+    forwards the frame without inspection.
+    """
+    method = msg.get("method")
+    params = _frame_params(msg)
+
+    if method == "tools/call":
+        tool_name = str(params.get("name", "unknown"))
+        args = params.get("arguments")
+        if not isinstance(args, dict):
+            args = {}
+        return f"mcp:{tool_name}", evaluate_mcp_tool_call(tool_name, args, config)
+
+    if method == "resources/read":
+        uri = str(params.get("uri", ""))
+        clean = uri[7:] if uri.startswith("file://") else uri
+        if clean:
+            return uri, evaluate_file_operation(clean, "mcp:resources/read", config)
+
+    return None
+
+def _preview_record(line: int, method: str, decision: str, action: str, rule_ids: list[str]) -> dict[str, Any]:
+    return {"line": line, "method": method, "decision": decision, "action": action, "rule_ids": rule_ids}
+
+def preview_client_frames(lines: Iterable[str], config: AirlockConfig) -> Iterator[dict[str, Any]]:
+    """Yield the proxy's enforcement decision for each newline-delimited client frame.
+
+    Side-effect free: never launches a child process, takes snapshots, or writes audit
+    events. Records carry only trusted metadata (line number, a fixed method label,
+    decision, action, catalog rule IDs) and never echo raw frame content.
+    """
+    for line_no, raw_line in enumerate(lines, start=1):
+        stripped = raw_line.strip()
+        if not stripped:
+            continue
+        try:
+            msg = json.loads(stripped)
+        except json.JSONDecodeError:
+            if config.firewall.fail_closed:
+                yield _preview_record(line_no, "malformed", "BLOCK", "drop_malformed", [])
+            else:
+                yield _preview_record(line_no, "malformed", "ALLOW", "forward_malformed", [])
+            continue
+
+        method = msg.get("method") if isinstance(msg, dict) else None
+        label = method if method in INSPECTED_METHODS else "other"
+        evaluated = evaluate_client_frame(msg, config) if isinstance(msg, dict) else None
+        if evaluated is None:
+            yield _preview_record(line_no, label, "ALLOW", "forward_uninspected", [])
+            continue
+
+        _, decision = evaluated
+        rule_ids = list(dict.fromkeys(f.rule_id for f in decision.findings))
+        yield _preview_record(
+            line_no,
+            label,
+            "ALLOW" if decision.allowed else "BLOCK",
+            decision.action,
+            rule_ids,
+        )
+
+def _blocked_response(req_id: Any, decision: PolicyDecision) -> dict[str, Any]:
+    summary = "; ".join(f"{f.rule_id}: {f.message}" for f in decision.findings)
+    return {
+        "jsonrpc": "2.0",
+        "id": req_id,
+        "error": {
+            "code": JSONRPC_BLOCKED_CODE,
+            "message": f"[AIRLOCK BLOCKED] {summary}",
+            "data": {"findings": [f.to_dict() for f in decision.findings]},
+        },
+    }
 
 class StdioMcpProxy:
     """Bidirectional JSON-RPC 2.0 stdio proxy wrapping any local MCP server process."""
@@ -94,35 +179,23 @@ class StdioMcpProxy:
 
     def inspect_client_message(self, msg: dict[str, Any]) -> dict[str, Any] | None:
         """Return a JSON-RPC error response if blocked, or None to forward to child."""
-        method = msg.get("method")
-        params = msg.get("params") if isinstance(msg.get("params"), dict) else {}
-        req_id = msg.get("id")
+        evaluated = evaluate_client_frame(msg, self.config)
+        if evaluated is None:
+            return None
+
+        method = str(msg.get("method"))
+        subject, decision = evaluated
+        self._audit(
+            method,
+            decision.action,
+            subject,
+            {"findings": [f.to_dict() for f in decision.findings]},
+        )
+        if not decision.allowed:
+            return _blocked_response(msg.get("id"), decision)
 
         if method == "tools/call":
-            tool_name = str(params.get("name", "unknown"))
-            args = params.get("arguments")
-            if not isinstance(args, dict):
-                args = {}
-
-            decision = evaluate_mcp_tool_call(tool_name, args, self.config)
-            self._audit(
-                "tools/call",
-                decision.action,
-                f"mcp:{tool_name}",
-                {"findings": [f.to_dict() for f in decision.findings]},
-            )
-            if not decision.allowed:
-                summary = "; ".join(f"{f.rule_id}: {f.message}" for f in decision.findings)
-                return {
-                    "jsonrpc": "2.0",
-                    "id": req_id,
-                    "error": {
-                        "code": JSONRPC_BLOCKED_CODE,
-                        "message": f"[AIRLOCK BLOCKED] {summary}",
-                        "data": {"findings": [f.to_dict() for f in decision.findings]},
-                    },
-                }
-
+            tool_name = str(_frame_params(msg).get("name", "unknown"))
             if (
                 self.enable_snapshots
                 and self.config.snapshots.enabled
@@ -139,29 +212,6 @@ class StdioMcpProxy:
                     )
                 except SnapshotError:
                     pass
-
-        elif method == "resources/read":
-            uri = str(params.get("uri", ""))
-            clean = uri[7:] if uri.startswith("file://") else uri
-            if clean:
-                decision = evaluate_file_operation(clean, "mcp:resources/read", self.config)
-                self._audit(
-                    "resources/read",
-                    decision.action,
-                    uri,
-                    {"findings": [f.to_dict() for f in decision.findings]},
-                )
-                if not decision.allowed:
-                    summary = "; ".join(f"{f.rule_id}: {f.message}" for f in decision.findings)
-                    return {
-                        "jsonrpc": "2.0",
-                        "id": req_id,
-                        "error": {
-                            "code": JSONRPC_BLOCKED_CODE,
-                            "message": f"[AIRLOCK BLOCKED] {summary}",
-                            "data": {"findings": [f.to_dict() for f in decision.findings]},
-                        },
-                    }
 
         return None
 

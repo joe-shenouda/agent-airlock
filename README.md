@@ -148,7 +148,9 @@ Remove hooks cleanly at any time (preserving your own hooks) with `airlock unins
 
 Commands: `init`, `uninstall`, `hook`, `check`, `snap`, `snapshots`, `undo`, `diff`, `prune`, `wrap`, `log`, `verify-log`, `rules`, `doctor` (most accept `--root <dir>`).
 
-Run the 26-test suite (covers all 14 rules, Python 3.10 TOML fallback, hooks, live stdio MCP proxy, audit tamper/truncation detection, snapshot size limits, and live-Git rollback):
+`airlock wrap --dry-run [--json] [-- <mcp-server-command>]` previews MCP firewall decisions for newline-delimited JSON-RPC frames on stdin without launching the server (see [MCP firewall proxy](#mcp-firewall-proxy)).
+
+Run the test suite (covers all 14 rules, Python 3.10 TOML fallback, hooks, live stdio MCP proxy, audit tamper/truncation detection, snapshot size limits, and live-Git rollback):
 
 ```bash
 python -m unittest discover -s tests -v
@@ -232,6 +234,21 @@ The proxy forwards JSON-RPC 2.0 frames over stdio and:
 - takes a shadow snapshot before tools whose names contain mutating verbs (`write`, `edit`, `delete`, `run`, `exec`, and similar);
 - scans server responses and replaces high-confidence secrets (AWS keys, GitHub/OpenAI/Anthropic/Slack/Stripe tokens, private key blocks, JWTs, npm tokens) with `[REDACTED_BY_AIRLOCK:<TYPE>]`;
 - records every decision and redaction in the audit ledger.
+
+To check what the configured policy would do before connecting a client, save one JSON-RPC frame per line in `frames.jsonl` and run the preview.
+
+```bash
+airlock wrap --dry-run < frames.jsonl
+# [airlock dry-run] line 1: BLOCK tools/call action=block rules=AL001
+# [airlock dry-run] line 2: ALLOW tools/call action=allow rules=-
+# [airlock dry-run] 2 frame(s): 1 allowed, 1 blocked. MCP server command not launched
+
+airlock wrap --dry-run --json < frames.jsonl
+```
+
+The preview uses the same local policy as the proxy. A server command after `--` is optional and never runs. The preview takes no snapshots and writes no audit events.
+
+Text decisions stream to stderr. With `--json`, stdout gets one report containing `frames` and a `summary`. Each nonblank line reports its line number, method category, ALLOW or BLOCK, action and matching rule IDs. The report omits raw arguments, tool names, URIs and request IDs. An action of `forward_uninspected` means the proxy passes the frame through without a policy check. The preview exits with code `2` if it would block any frame and `0` otherwise.
 
 ## Audit ledger
 
