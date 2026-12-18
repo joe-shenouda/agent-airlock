@@ -19,7 +19,7 @@ from airlock.installer import (
     install_codex_hooks,
     uninstall_hooks,
 )
-from airlock.mcp_proxy import run_mcp_proxy
+from airlock.mcp_proxy import preview_client_frames, run_mcp_proxy
 from airlock.policy import evaluate_file_operation, evaluate_shell_command
 from airlock.rules import RULE_CATALOG
 from airlock.snapshot import (
@@ -161,10 +161,42 @@ def _cmd_wrap(args: argparse.Namespace) -> int:
     cmd = list(args.server_cmd)
     if cmd and cmd[0] == "--":
         cmd = cmd[1:]
+    if args.dry_run:
+        return _wrap_dry_run(Path(args.root).resolve(), json_output=args.json)
+    if args.json:
+        sys.stderr.write("airlock wrap: --json requires --dry-run\n")
+        return 2
     if not cmd:
         sys.stderr.write("Usage: airlock wrap -- <mcp-server-command> [args...]\n")
         return 2
     return run_mcp_proxy(cmd, workspace_root=Path(args.root).resolve())
+
+def _wrap_dry_run(root: Path, *, json_output: bool) -> int:
+    """Preview proxy decisions for stdin frames; the child MCP command is never launched."""
+    config = load_config(root)
+    records: list[dict[str, object]] = []
+    total = blocked = 0
+    for rec in preview_client_frames(sys.stdin, config):
+        total += 1
+        if rec["decision"] == "BLOCK":
+            blocked += 1
+        if json_output:
+            records.append(rec)
+        else:
+            rules = ",".join(rec["rule_ids"]) or "-"
+            sys.stderr.write(
+                f"[airlock dry-run] line {rec['line']}: {rec['decision']} {rec['method']} "
+                f"action={rec['action']} rules={rules}\n"
+            )
+    summary = {"frames": total, "allowed": total - blocked, "blocked": blocked}
+    if json_output:
+        print(json.dumps({"dry_run": True, "frames": records, "summary": summary}, indent=2))
+    else:
+        sys.stderr.write(
+            f"[airlock dry-run] {summary['frames']} frame(s): {summary['allowed']} allowed, "
+            f"{summary['blocked']} blocked. MCP server command not launched\n"
+        )
+    return 2 if blocked else 0
 
 def _cmd_log(args: argparse.Namespace) -> int:
     config = load_config(Path(args.root).resolve())
@@ -286,6 +318,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_wrap = sub.add_parser("wrap", help="Wrap any local stdio MCP server with firewall + secret redaction")
     p_wrap.add_argument("--root", default=".")
+    p_wrap.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Evaluate newline-delimited JSON-RPC frames from stdin without launching the server",
+    )
+    p_wrap.add_argument("--json", action="store_true", help="With --dry-run, print decisions as JSON on stdout")
     p_wrap.add_argument("server_cmd", nargs=argparse.REMAINDER)
     p_wrap.set_defaults(func=_cmd_wrap)
 

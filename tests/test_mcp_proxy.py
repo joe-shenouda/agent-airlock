@@ -86,3 +86,15 @@ class TestStdioMcpProxy(unittest.TestCase):
         self.assertIn("[REDACTED_BY_AIRLOCK:AWS_ACCESS_KEY]", text_out)
 
         self.assertTrue(by_id[3]["result"]["ok"])
+
+    def test_resources_read_block_and_uninspected_forward(self) -> None:
+        proxy = StdioMcpProxy([sys.executable], config=self.cfg, enable_snapshots=False)
+        blocked = proxy.inspect_client_message(
+            {"jsonrpc": "2.0", "id": 7, "method": "resources/read", "params": {"uri": "file://.env"}}
+        )
+        self.assertIsNotNone(blocked)
+        self.assertEqual(blocked["id"], 7)
+        self.assertEqual(blocked["error"]["code"], JSONRPC_BLOCKED_CODE)
+        self.assertIn("AL001", blocked["error"]["message"])
+        self.assertIsNone(proxy.inspect_client_message({"jsonrpc": "2.0", "id": 8, "method": "resources/read", "params": {"uri": "file://README.md"}}))
+        self.assertIsNone(proxy.inspect_client_message({"jsonrpc": "2.0", "id": 9, "method": "initialize"}))
