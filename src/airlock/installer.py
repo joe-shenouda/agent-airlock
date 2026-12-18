@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import shlex
 import shutil
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +33,14 @@ enforce_workspace_boundary = true
 enabled = true
 log_path = ".airlock/audit.jsonl"
 """
+
+
+def resolve_default_command_prefix() -> str:
+    """Resolve a working airlock executable prefix for hooks in GUI terminals and virtualenvs."""
+    found = shutil.which("airlock")
+    if found:
+        return shlex.quote(found)
+    return f"{shlex.quote(sys.executable)} -m airlock"
 
 def _atomic_write_json(path: Path, data: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
