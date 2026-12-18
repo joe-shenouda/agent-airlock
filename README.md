@@ -245,7 +245,7 @@ airlock verify-log
 python -m unittest discover -s tests -v
 ```
 
-The 23-test suite covers all firewall rules, TOML config parsing (including the Python 3.10 fallback parser), hook handling and idempotent installation, the live stdio MCP proxy, audit tamper and truncation detection, snapshot diffing and size limits, and live-Git rollback. CI runs it on Ubuntu, macOS, and Windows across Python 3.10, 3.12, and 3.13, plus a zero-network import gate over `src/airlock/`.
+The 23-test suite covers all firewall rules, TOML config parsing (including the Python 3.10 fallback parser), hook handling and idempotent installation, the live stdio MCP proxy, audit tamper and truncation detection, snapshot diffing and size limits, and live-Git rollback. CI runs it on Ubuntu and Windows across Python 3.10, 3.12 and 3.13, plus macOS on Python 3.12, and a zero-network import gate over `src/airlock/`.
 
 ## Security boundaries
 
