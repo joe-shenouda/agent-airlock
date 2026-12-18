@@ -1,6 +1,18 @@
+<div align="center">
+
 # agent-airlock
 
-A local-first **agent firewall**, secret exfiltration guard, stdio MCP proxy, hidden-Git shadow time-machine, and tamper-evident audit ledger for AI coding agents.
+**A local-first firewall, secret exfiltration guard, stdio MCP proxy, hidden-Git shadow time-machine, and tamper-evident audit ledger for AI coding agents.**
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/joe-shenouda/agent-airlock/actions/workflows/ci.yml/badge.svg)](https://github.com/joe-shenouda/agent-airlock/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/joe-shenouda/agent-airlock/badge)](https://securityscorecards.dev/viewer/?uri=github.com/joe-shenouda/agent-airlock)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
+[![Zero dependencies](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen.svg)](#requirements)
+
+</div>
+
+---
 
 agent-airlock is pure Python (3.10+) with **zero third-party runtime dependencies**. It uses the standard library plus the `git` CLI for shadow snapshots. No Docker, no cloud API keys, no telemetry, and no outbound network calls.
 
@@ -233,7 +245,7 @@ airlock verify-log
 python -m unittest discover -s tests -v
 ```
 
-The 23-test suite covers all firewall rules, TOML config parsing (including the Python 3.10 fallback parser), hook handling and idempotent installation, the live stdio MCP proxy, audit tamper and truncation detection, snapshot diffing and size limits, and live-Git rollback. CI runs it on Ubuntu, macOS, and Windows across Python 3.10, 3.12, and 3.13, plus a zero-network import gate over `src/airlock/`.
+The 23-test suite covers all firewall rules, TOML config parsing (including the Python 3.10 fallback parser), hook handling and idempotent installation, the live stdio MCP proxy, audit tamper and truncation detection, snapshot diffing and size limits, and live-Git rollback. CI runs it on Ubuntu and Windows across Python 3.10, 3.12 and 3.13, plus macOS on Python 3.12, and a zero-network import gate over `src/airlock/`.
 
 ## Security boundaries
 
@@ -276,6 +288,10 @@ agent-airlock/
     ├── test_audit.py
     └── test_snapshot.py
 ```
+
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, the rule-addition checklist and the zero-network requirement. For new rule ideas, open an issue or start a thread in [Discussions](https://github.com/joe-shenouda/agent-airlock/discussions). Release history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
