@@ -10,6 +10,8 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![Zero dependencies](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen.svg)](#requirements)
 
+![agent-airlock blocking a secret exfiltration command and verifying the audit trail](docs/assets/demo.gif)
+
 </div>
 
 ---
