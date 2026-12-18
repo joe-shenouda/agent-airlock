@@ -27,6 +27,12 @@ classifiers = [
 ]
 dependencies = []
 
+[project.urls]
+Homepage = "https://github.com/joe-shenouda/agent-airlock"
+Repository = "https://github.com/joe-shenouda/agent-airlock"
+Issues = "https://github.com/joe-shenouda/agent-airlock/issues"
+Changelog = "https://github.com/joe-shenouda/agent-airlock/blob/main/CHANGELOG.md"
+
 [project.scripts]
 airlock = "airlock.cli:main"
 

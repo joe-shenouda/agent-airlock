@@ -1,0 +1,26 @@
+name: Bug report
+description: Report a crash, false positive, false negative or unexpected behaviour.
+title: "[bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Include the command or hook payload and expected vs actual behaviour.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Python version, agent (Claude Code or Codex CLI) and agent-airlock version.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Audit or error output
+      render: shell
+    validations:
+      required: false
