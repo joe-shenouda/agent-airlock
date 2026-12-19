@@ -336,7 +336,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_vlog.add_argument("--root", default=".")
     p_vlog.set_defaults(func=_cmd_verify_log)
 
-    p_rules = sub.add_parser("rules", help="List all deterministic firewall rules (AL001-AL014)")
+    p_rules = sub.add_parser("rules", help="List all deterministic firewall rules (AL001-AL015)")
     p_rules.add_argument("--format", choices=["text", "json"], default="text")
     p_rules.set_defaults(func=_cmd_rules)
 

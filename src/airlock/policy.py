@@ -204,6 +204,59 @@ def _check_rm_segment(tokens: list[str], workspace_root: Path) -> list[Finding]:
             )
     return findings
 
+def _check_git_add_segment(tokens: list[str], protected_globs: tuple[str, ...]) -> list[Finding]:
+    """Check explicit path arguments and broad staging without consulting the index."""
+    args = iter(tokens)
+    command = next(args, "")
+    while "=" in command and command.partition("=")[0].isidentifier():
+        command = next(args, "")
+    if _normalize_path_str(command).rsplit("/", 1)[-1].lower() not in ("git", "git.exe"):
+        return []
+
+    # Skip global Git options and their values before identifying the subcommand.
+    for arg in args:
+        if not arg.startswith("-"):
+            if arg != "add":
+                return []
+            break
+        if arg in ("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"):
+            next(args, None)
+    else:
+        return []
+
+    patterns = (*protected_globs, ".env*", "*.pem", "*.key", ".npmrc", ".netrc")
+    options = True
+    all_flag = None
+    has_path = False
+    risk = None
+    for arg in args:
+        if options and arg == "--":
+            options = False
+        elif options and arg.startswith("--"):
+            if arg == "--dry-run":
+                return []
+            if arg in ("--all", "--no-ignore-removal"):
+                all_flag = arg
+            elif arg == "--pathspec-from-file":
+                next(args, None)
+        elif options and arg.startswith("-"):
+            if "n" in arg:
+                return []
+            if "A" in arg:
+                all_flag = arg
+        else:
+            has_path = True
+            broad = _strip_dot_slash(arg).rstrip("/") in ("", ".", "..", "*", "**", ":")
+            if broad or _matches_protected_path(arg, patterns):
+                risk = arg
+
+    # With explicit paths, --all updates only those paths.
+    if not has_path:
+        risk = all_flag
+    if risk is None:
+        return []
+    return [_make_finding("AL015", "Broad or protected git add target", risk)]
+
 def _finalize_decision(
     findings: list[Finding],
     config: AirlockConfig,
@@ -279,6 +332,7 @@ def evaluate_shell_command(command: str, config: AirlockConfig) -> PolicyDecisio
 
     for seg in _split_shell_segments(cmd):
         findings.extend(_check_rm_segment(seg, config.workspace_root))
+        findings.extend(_check_git_add_segment(seg, config.firewall.protected_paths))
         for cand in _extract_candidate_paths(seg):
             if _is_tamper_target(cand):
                 findings.append(
