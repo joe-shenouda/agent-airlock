@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-airlock-cli"
-version = "0.1.1"
+version = "0.1.2"
 description = "Local-first firewall, secret exfiltration guard, stdio MCP proxy, and hidden-git shadow time-machine for AI coding agents."
 readme = "README.md"
 requires-python = ">=3.10"

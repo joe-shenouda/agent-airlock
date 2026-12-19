@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-19
+
 ### Added
 
 - Rule `AL015` flags broad staging with `git add .` or `-A`, common secret filenames and configured protected paths.
