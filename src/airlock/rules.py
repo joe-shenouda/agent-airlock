@@ -1,4 +1,4 @@
-"""Deterministic firewall rule catalog (AL001-AL014) and secret redaction patterns."""
+"""Deterministic firewall rule catalog (AL001-AL015) and secret redaction patterns."""
 
 from __future__ import annotations
 
@@ -112,6 +112,13 @@ RULE_CATALOG: dict[str, RuleSpec] = {
         category="database-destruction",
         title="Direct destructive database command (DROP DATABASE, DROP TABLE, TRUNCATE via CLI)",
         remediation="Route schema changes through reviewed migrations rather than ad-hoc destructive CLI commands.",
+    ),
+    "AL015": RuleSpec(
+        rule_id="AL015",
+        severity="HIGH",
+        category="secret-staging",
+        title="Broad git add or staging of protected paths",
+        remediation="Review the files and stage only explicit, non-secret paths.",
     ),
 }
 

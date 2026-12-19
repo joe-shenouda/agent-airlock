@@ -1,10 +1,11 @@
-"""Unit tests for the deterministic firewall policy engine (AL001-AL014)."""
+"""Unit tests for the deterministic firewall policy engine (AL001-AL015)."""
 
 import tempfile
 import unittest
 from pathlib import Path
 
 from airlock.config import AirlockConfig, FirewallConfig, _parse_toml_fallback, load_config
+from airlock.mcp_proxy import preview_client_frames
 from airlock.policy import (
     evaluate_file_operation,
     evaluate_mcp_tool_call,
@@ -120,3 +121,54 @@ class TestPolicyEngine(unittest.TestCase):
         )
         self.assertEqual(fallback["firewall"]["disabled_rules"], ["AL009"])
         self.assertEqual(fallback["firewall"]["protected_paths"], ["vault/**", "certs/*.crt"])
+
+    def test_blocks_git_add_secret_and_broad_staging(self) -> None:
+        for cmd in [
+            "git add .env", "git add .envrc", "git add .env.local", "git add certs/key.pem",
+            "git add -- 'keys/deploy key.key'", "git add .npmrc", "git add .netrc",
+            "git add .", "git add ./", "git add -- .", "git add -A", "git add --all",
+            "git add -fA", "git add -A .envrc", "git status && git add -A", "git -C subrepo add .env",
+        ]:
+            with self.subTest(cmd=cmd):
+                decision = evaluate_shell_command(cmd, self.cfg)
+                self.assertFalse(decision.allowed)
+                self.assertIn("AL015", [f.rule_id for f in decision.findings])
+
+    def test_git_add_respects_custom_paths_independently_of_secret_reads(self) -> None:
+        cfg = AirlockConfig(
+            workspace_root=self.root,
+            firewall=FirewallConfig(protected_paths=("vault/**", "private/*.txt"), disabled_rules=("AL001",)),
+        )
+        for path in ["vault", "vault/data.json", "private/token.txt", ".envrc", ".netrc"]:
+            with self.subTest(path=path):
+                decision = evaluate_shell_command(f"git add src/app.py {path}", cfg)
+                self.assertFalse(decision.allowed)
+                self.assertEqual([f.rule_id for f in decision.findings], ["AL015"])
+
+    def test_safe_git_add_and_unrelated_subcommands_are_allowed(self) -> None:
+        for cmd in [
+            "git add src/app.py", "git add -p src/app.py", "git add -- README.md .gitignore",
+            "git add -- -A", "git add -A src/app.py", "git add --dry-run .", "git add -nA", "git diff .",
+            "git remote add origin https://example.com/repo.git", "echo git add -A",
+        ]:
+            with self.subTest(cmd=cmd):
+                self.assertEqual(evaluate_shell_command(cmd, self.cfg).action, "allow")
+
+    def test_secret_staging_uses_existing_policy_controls(self) -> None:
+        for firewall, action in [
+            (FirewallConfig(mode="audit"), "audit_only"),
+            (FirewallConfig(block_level="CRITICAL"), "allow"),
+            (FirewallConfig(allowed_command_prefixes=("git add -A",)), "allow"),
+            (FirewallConfig(disabled_rules=("AL015",)), "allow"),
+        ]:
+            cfg = AirlockConfig(workspace_root=self.root, firewall=firewall)
+            self.assertEqual(evaluate_shell_command("git add -A", cfg).action, action)
+
+        dry_run_frame = (
+            '{"jsonrpc":"2.0","id":1,"method":"tools/call",'
+            '"params":{"name":"run_shell","arguments":{"command":"git add -A"}}}\n'
+        )
+        preview = list(preview_client_frames([dry_run_frame], self.cfg))
+        self.assertEqual(len(preview), 1)
+        self.assertEqual(preview[0]["decision"], "BLOCK")
+        self.assertIn("AL015", preview[0]["rule_ids"])
