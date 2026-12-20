@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- README: added the PyPI badge and a live `pipx`/`uvx` install line now that the package is published on PyPI.
+
 
 ### Fixed
 
