@@ -52,7 +52,18 @@ jobs:
 
   ci-ok:
     needs: [test-matrix, zero-network-audit]
+    if: always()
     runs-on: ubuntu-latest
     steps:
       - name: All required CI jobs passed
-        run: echo "All CI checks passed."
+        env:
+          TEST_MATRIX_RESULT: ${{ needs.test-matrix.result }}
+          ZERO_NETWORK_AUDIT_RESULT: ${{ needs.zero-network-audit.result }}
+        run: |
+          echo "test-matrix: $TEST_MATRIX_RESULT"
+          echo "zero-network-audit: $ZERO_NETWORK_AUDIT_RESULT"
+          if [ "$TEST_MATRIX_RESULT" != "success" ] || [ "$ZERO_NETWORK_AUDIT_RESULT" != "success" ]; then
+            echo "One or more required CI jobs did not succeed"
+            exit 1
+          fi
+          echo "All CI checks passed."
