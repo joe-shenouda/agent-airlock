@@ -295,6 +295,13 @@ agent-airlock/
 
 </details>
 
+## Related tools by the same author
+
+- [agent-ctxtop](https://github.com/joe-shenouda/agent-ctxtop) — local htop-style live token, context-window and cost dashboard for AI coding agents.
+- [pg-migration-skill](https://github.com/joe-shenouda/pg-migration-skill) — Agent Skill and read-only MCP server that catches table-locking PostgreSQL migrations before they ship.
+- [defenderskills](https://github.com/joe-shenouda/defenderskills) — blue-team and DFIR Agent Skill suite with a read-only offline forensic CLI and 6-tool stdio MCP server.
+- [diffscope](https://github.com/joe-shenouda/diffscope) — semantic, risk-first local PR and Git diff reviewer that flags DS001-DS010 risks and emits SARIF.
+
 ## Roadmap & Contributing
 
 - [x] 15 deterministic firewall rules (`AL001`–`AL015`) + Claude Code / Codex CLI hooks
