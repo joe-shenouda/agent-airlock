@@ -20,6 +20,7 @@ from airlock.installer import (
     uninstall_hooks,
 )
 from airlock.mcp_proxy import preview_client_frames, run_mcp_proxy
+from airlock.mcp_server import serve_stdio
 from airlock.policy import evaluate_file_operation, evaluate_shell_command
 from airlock.rules import RULE_CATALOG
 from airlock.snapshot import (
@@ -156,6 +157,10 @@ def _cmd_prune(args: argparse.Namespace) -> int:
         return 1
     print(f"Pruned {removed} old snapshot(s), kept newest {args.keep}.")
     return 0
+
+def _cmd_mcp(args: argparse.Namespace) -> int:
+    config = load_config(Path(args.root).resolve())
+    return serve_stdio(config)
 
 def _cmd_wrap(args: argparse.Namespace) -> int:
     cmd = list(args.server_cmd)
@@ -355,6 +360,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_prune.add_argument("--keep", type=int, default=10)
     p_prune.add_argument("--root", default=".")
     p_prune.set_defaults(func=_cmd_prune)
+
+    p_mcp = sub.add_parser("mcp", help="Run the read-only stdio MCP server exposing policy inspection tools")
+    p_mcp.add_argument("--root", default=".")
+    p_mcp.set_defaults(func=_cmd_mcp)
 
     p_wrap = sub.add_parser("wrap", help="Wrap any local stdio MCP server with firewall + secret redaction")
     p_wrap.add_argument("--root", default=".")
