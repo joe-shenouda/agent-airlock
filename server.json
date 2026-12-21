@@ -1,0 +1,12 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.joe-shenouda/agent-airlock",
+  "title": "agent-airlock",
+  "description": "Stdio MCP firewall proxy that blocks risky tool calls and redacts secrets for AI coding agents.",
+  "version": "0.1.2",
+  "websiteUrl": "https://www.shenouda.nl/coding/#repo-agent-airlock",
+  "repository": {
+    "url": "https://github.com/joe-shenouda/agent-airlock",
+    "source": "github"
+  }
+}
