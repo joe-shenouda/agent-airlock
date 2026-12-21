@@ -9,3 +9,9 @@
 ## Scope & Honest Limitations
 - agent-airlock operates at the user-space hook and stdio MCP proxy layer. It does not replace OS kernel sandboxes for executing untrusted compiled binaries outside hooked tool interfaces.
 - The audit chain and head anchor are unkeyed hashes. A local process with write access to both files can recompute the chain or delete both files, so the ledger is tamper-evident against partial or casual tampering, not tamper-proof against a fully privileged attacker.
+
+## Deployment Model & Trust Posture
+- Local CLI and stdio MCP process only: there is no network listener, hosted endpoint, account system, or remote API, so authentication and server-side rate limiting do not apply.
+- Two subprocess use sites: `airlock wrap` launches the local stdio MCP server configured by the operator, and the snapshot engine invokes the local `git` CLI for shadow refs. No other child processes are started.
+- Read-only MCP server mode (`airlock mcp`) evaluates proposed commands, paths, and MCP calls against the local policy and lists rules, snapshots, and audit status without executing commands, creating snapshots, or writing audit events.
+- Privacy: agent-airlock emits no telemetry and collects no personal data. See [PRIVACY.md](PRIVACY.md) for the data stored locally and how to delete it.

@@ -4,10 +4,20 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-21
+
+### Added
+
+- Read-only stdio MCP server mode `airlock mcp [--root .]` exposing six annotated policy-inspection tools: `airlock_check_command`, `airlock_check_path`, `airlock_inspect_mcp_call`, `airlock_list_rules`, `airlock_list_snapshots`, and `airlock_verify_audit`. Every tool declares `title`, `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, and `openWorldHint: false`. The server never executes commands, creates snapshots, or writes audit events.
+- Black-box tests for tool discovery, annotations, policy decisions, snapshot listing, audit verification, protocol errors, and the CLI stdio entrypoint.
+- `PRIVACY.md` documenting the local-only data model, local files written, MCP modes, and deletion steps.
+- Trust and privacy posture documentation in README and SECURITY, covering the no-listener deployment model, subprocess use sites, and unkeyed audit chain limits.
+
 ### Changed
 
 - README: added the PyPI badge and a live `pipx`/`uvx` install line now that the package is published on PyPI.
-
+- README: documented the read-only MCP server mode, added the M8ven Verified Publisher badge, and linked the privacy policy.
+- Project Homepage now points to the project page at https://www.shenouda.nl/agent-airlock/ instead of https://www.shenouda.nl/coding/.
 
 ### Fixed
 
@@ -28,15 +38,3 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Changed
 
 - Restored the PEP 517 build-system floor to setuptools>=68.0 so offline `--no-deps` installs keep working; Dependabot now ignores setuptools and wheel bumps.
-- Dependabot auto-merge now matches the real fetch-metadata update-type values and only auto-merges patch and minor updates (never major).
-- `airlock init` now resolves the installed `airlock` executable path (shlex-quoted, with `python -m airlock` fallback) when `--command-prefix` is not given, so hooks work inside virtualenvs and GUI terminals.
-- Distribution name set to `agent-airlock-cli` because `agent-airlock` on PyPI is owned by an unrelated project; added a PyPI OIDC trusted publishing workflow and README rewrite.
-
-## [0.1.0] - 2026-12-18
-
-### Added
-
-- Initial release: deterministic agent firewall (AL001-AL014), hidden Git shadow snapshots and time-machine (snap, snapshots, diff, undo, prune), stdio MCP proxy with secret redaction, and SHA-256 hash-chained audit ledger with verification.
-- CLI commands: init, uninstall, hook, check, snap, snapshots, undo, diff, prune, wrap, log, verify-log, rules and doctor.
-- Cross-platform CI matrix (Ubuntu and Windows on Python 3.10, 3.12 and 3.13) and zero-network import gate; macOS 3.12 also passed in the initial matrix run.
-- 23 unit and integration tests.

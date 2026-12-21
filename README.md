@@ -109,6 +109,32 @@ Wrap any local **stdio MCP server** with firewall inspection, mutating-tool snap
 }
 ```
 
+### Use agent-airlock as a Read-Only MCP Server
+
+agent-airlock also ships a small stdio MCP server of its own for policy inspection. It exposes six read-only, idempotent tools and never executes commands, creates snapshots, or writes audit events:
+
+```json
+{
+  "mcpServers": {
+    "agent-airlock": {
+      "command": "airlock",
+      "args": ["mcp", "--root", "."]
+    }
+  }
+}
+```
+
+| Tool | What it does |
+| :--- | :--- |
+| `airlock_check_command` | Evaluate a shell command against AL001–AL015 without running it. |
+| `airlock_check_path` | Evaluate a file operation (`Read`, `Write`, `Edit`, `Delete`, …) against protected-path and workspace-boundary rules. |
+| `airlock_inspect_mcp_call` | Evaluate a proposed MCP `tools/call` name and arguments without invoking any server. |
+| `airlock_list_rules` | Return all 15 firewall rules with severity, category, title, and remediation. |
+| `airlock_list_snapshots` | List local hidden-Git shadow snapshots under `refs/airlock/snapshots/*`. |
+| `airlock_verify_audit` | Verify the local SHA-256 audit chain and head anchor. |
+
+Every tool declares explicit MCP annotations (`title`, `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`). This is separate from `airlock wrap`, which proxies and protects some other MCP server.
+
 Remove hooks cleanly at any time (preserving your own hooks) with `airlock uninstall`.
 
 ---
@@ -120,6 +146,14 @@ Remove hooks cleanly at any time (preserving your own hooks) with `airlock unins
 * **Self-defense (`AL006`):** Agents are blocked from editing `.claude/settings*.json`, `.codex/hooks.json`, `.codex/config.toml`, or `.airlock.toml`.
 * **Tamper-evident ledger:** `.airlock/audit.jsonl` + companion `.airlock/audit.jsonl.head` anchor detect edits, reordering, mid-chain deletions, and tail truncation via `airlock verify-log`.
 * **Honest scope:** `agent-airlock` is a user-space hook firewall and snapshot layer, not an OS kernel container. Arbitrary compiled binaries launched outside hooked tool boundaries require OS confinement (planned for `v0.2.0`). See [SECURITY.md](SECURITY.md).
+* **Local-only privacy:** No telemetry, no outbound network calls, no accounts, no hosted endpoint. See [PRIVACY.md](PRIVACY.md).
+
+### Trust & Privacy Posture
+
+* **No network listener:** agent-airlock runs as a local CLI and stdio MCP process only. Because there is no remote endpoint or hosted service, authentication and rate limiting do not apply.
+* **Subprocesses:** only two features start child processes: `airlock wrap` launches the local stdio MCP server you configure, and the snapshot engine invokes the local `git` CLI for shadow refs. Nothing else is spawned.
+* **Data stays local:** audit events, snapshots, and config live in the workspace or Git refs you already control; nothing is uploaded. See [PRIVACY.md](PRIVACY.md) for the full list and deletion steps.
+* **Unkeyed audit chain:** the SHA-256 ledger and `.head` anchor are tamper-evident against partial or casual edits, not tamper-proof against a local attacker who can rewrite both files.
 
 ---
 
@@ -149,11 +183,13 @@ Remove hooks cleanly at any time (preserving your own hooks) with `airlock unins
 <details>
 <summary><strong>CLI Reference, Configuration (.airlock.toml) & Testing</strong></summary>
 
-Commands: `init`, `uninstall`, `hook`, `check`, `snap`, `snapshots`, `undo`, `diff`, `prune`, `wrap`, `log`, `verify-log`, `rules`, `doctor` (most accept `--root <dir>`).
+Commands: `init`, `uninstall`, `hook`, `check`, `snap`, `snapshots`, `undo`, `diff`, `prune`, `mcp`, `wrap`, `log`, `verify-log`, `rules`, `doctor` (most accept `--root <dir>`).
+
+`airlock mcp [--root .]` runs the read-only stdio MCP server with six annotated policy-inspection tools (see [Read-only MCP server mode](#use-agent-airlock-as-a-read-only-mcp-server)).
 
 `airlock wrap --dry-run [--json] [-- <mcp-server-command>]` previews MCP firewall decisions for newline-delimited JSON-RPC frames on stdin without launching the server (see [MCP firewall proxy](#mcp-firewall-proxy)).
 
-Run the test suite (covers all 15 rules, Python 3.10 TOML fallback, hooks, live stdio MCP proxy, audit tamper/truncation detection, snapshot size limits, and live-Git rollback):
+Run the test suite (covers all 15 rules, Python 3.10 TOML fallback, hooks, the read-only MCP server and tool annotations, live stdio MCP proxy, audit tamper/truncation detection, snapshot size limits, and live-Git rollback):
 
 ```bash
 python -m unittest discover -s tests -v
@@ -272,6 +308,7 @@ agent-airlock/
 ├── SECURITY.md
 ├── LICENSE
 ├── README.md
+├── PRIVACY.md
 ├── .github/workflows/ci.yml
 ├── src/airlock/
 │   ├── __init__.py
@@ -284,11 +321,14 @@ agent-airlock/
 │   ├── hooks.py
 │   ├── installer.py
 │   ├── mcp_proxy.py
+│   ├── mcp_server.py
 │   └── cli.py
 └── tests/
     ├── test_policy.py
     ├── test_hooks_and_installer.py
     ├── test_mcp_proxy.py
+    ├── test_mcp_server.py
+    ├── test_wrap_dry_run.py
     ├── test_audit.py
     └── test_snapshot.py
 ```
@@ -310,6 +350,8 @@ agent-airlock/
 - [x] SHA-256 hash-chained audit ledger with tail-truncation `.head` anchor
 - [x] Rule `AL015` blocking `git add` on protected secret paths and broad staging (`.`, `-A`, `--all`)
 - [x] Auto-resolved virtualenv binary paths in `airlock init` (GUI terminals & virtualenvs)
+- [x] Read-only stdio MCP inspection server (`airlock mcp`) with six annotated tools
+- [x] M8ven Verified Publisher badge, privacy policy, and independent project page
 - [ ] OS-level subprocess confinement (`sandbox-exec` / Landlock) in `v0.2.0`
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md). Licensed under **MIT**.
+Project page: [www.shenouda.nl/agent-airlock](https://www.shenouda.nl/agent-airlock/). See [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md). Licensed under **MIT**.
