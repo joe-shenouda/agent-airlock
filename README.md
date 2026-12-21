@@ -6,11 +6,11 @@
 
 Stop **Claude Code**, **OpenAI Codex CLI**, and local **MCP servers** from leaking `.env` / `~/.ssh`, running destructive `rm -rf` or `git push --force`, or wrecking your repo with bash commands that native `/undo` cannot revert—in pure stdlib Python with zero Docker images and zero cloud API keys.
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/joe-shenouda/agent-airlock)](https://m8ven.ai/mcp/joe-shenouda/agent-airlock?s=readme)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![CI](https://github.com/joe-shenouda/agent-airlock/actions/workflows/ci.yml/badge.svg)](https://github.com/joe-shenouda/agent-airlock/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/joe-shenouda/agent-airlock/badge)](https://securityscorecards.dev/viewer/?uri=github.com/joe-shenouda/agent-airlock)
 [![PyPI](https://img.shields.io/pypi/v/agent-airlock-cli.svg)](https://pypi.org/project/agent-airlock-cli/)
-[![M8ven Score](https://m8ven.ai/badge/mcp/joe-shenouda/agent-airlock)](https://m8ven.ai/mcp/joe-shenouda/agent-airlock?s=readme)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![Zero dependencies](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen.svg)](#requirements)
 
