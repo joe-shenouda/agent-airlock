@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- `airlock doctor --json` emits a single UTF-8 JSON health report covering config, git, snapshots, and audit chain status, paths, counts, and an overall `healthy` boolean, exiting `0` when healthy and `1` when broken with no extra stdout noise or sensitive details.
+
 ### Changed
 
 - README: added the PyPI badge and a live `pipx`/`uvx` install line now that the package is published on PyPI.

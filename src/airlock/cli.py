@@ -239,22 +239,62 @@ def _cmd_rules(args: argparse.Namespace) -> int:
 
 def _cmd_doctor(args: argparse.Namespace) -> int:
     root = Path(args.root).resolve()
-    config = load_config(root)
-    print(f"agent-airlock doctor (v{__version__})")
-    print(f"  Workspace root : {config.workspace_root}")
-    print(f"  Config file    : {config.config_file or '(defaults)'}")
-    print(f"  Firewall mode  : {config.firewall.mode} (block >= {config.firewall.block_level})")
-    print(f"  git binary     : {shutil.which('git') or 'NOT FOUND (snapshots unavailable)'}")
+    try:
+        config = load_config(root)
+    except (OSError, ValueError, TypeError, AttributeError, SyntaxError):
+        if not args.json:
+            raise
+        # Config errors can include raw values. Do not echo them or guess the log path.
+        print(json.dumps({
+            "version": __version__, "healthy": False, "workspace_root": str(root),
+            "config": {"ok": False, "path": str(root / ".airlock.toml")},
+            "git": None, "snapshots": None, "audit": None,
+        }))
+        return 1
+
+    git_binary = shutil.which("git")
     try:
         repo = ensure_git_repo(root)
-        snaps = list_snapshots(root)
-        print(f"  Git repository : {repo} ({len(snaps)} shadow snapshot(s))")
-    except SnapshotError:
-        print("  Git repository : NOT A GIT REPO (snapshots disabled)")
+        count = len(list_snapshots(root))
+    except (SnapshotError, OSError):
+        repo = None
+        count = 0
+
     log_file = config.workspace_root / config.audit.log_path
-    res = verify_chain(log_file)
-    print(f"  Audit chain    : {'OK' if res.ok else 'BROKEN'} ({res.entries_checked} entries)")
-    return 0 if res.ok else 1
+    try:
+        res = verify_chain(log_file)
+        healthy, checked = res.ok, res.entries_checked
+    except (OSError, ValueError, AttributeError):
+        # Unreadable data or a non-object JSON record cannot be verified.
+        healthy, checked = False, None
+
+    if args.json:
+        print(json.dumps({
+            "version": __version__, "healthy": healthy,
+            "workspace_root": str(config.workspace_root),
+            "config": {
+                "ok": True,
+                "path": str(config.config_file) if config.config_file else None,
+                "firewall_mode": config.firewall.mode,
+                "block_level": config.firewall.block_level,
+            },
+            "git": {"binary": git_binary, "repo_root": str(repo) if repo else None},
+            "snapshots": {"enabled": config.snapshots.enabled, "count": count},
+            "audit": {"path": str(log_file), "ok": healthy, "entries_checked": checked},
+        }))
+    else:
+        print(f"agent-airlock doctor (v{__version__})")
+        print(f"  Workspace root : {config.workspace_root}")
+        print(f"  Config file    : {config.config_file or '(defaults)'}")
+        print(f"  Firewall mode  : {config.firewall.mode} (block >= {config.firewall.block_level})")
+        print(f"  git binary     : {git_binary or 'NOT FOUND (snapshots unavailable)'}")
+        if repo:
+            print(f"  Git repository : {repo} ({count} shadow snapshot(s))")
+        else:
+            print("  Git repository : NOT A GIT REPO (snapshots disabled)")
+        entries = checked if checked is not None else "unknown"
+        print(f"  Audit chain    : {'OK' if healthy else 'BROKEN'} ({entries} entries)")
+    return 0 if healthy else 1
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -342,6 +382,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_doc = sub.add_parser("doctor", help="Diagnose Airlock installation, Git repo, and audit integrity")
     p_doc.add_argument("--root", default=".")
+    p_doc.add_argument("--json", action="store_true", help="Print a JSON health report")
     p_doc.set_defaults(func=_cmd_doctor)
 
     return parser

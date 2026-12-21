@@ -152,6 +152,8 @@ Commands: `init`, `uninstall`, `hook`, `check`, `snap`, `snapshots`, `undo`, `di
 
 `airlock wrap --dry-run [--json] [-- <mcp-server-command>]` previews MCP firewall decisions for newline-delimited JSON-RPC frames on stdin without launching the server (see [MCP firewall proxy](#mcp-firewall-proxy)).
 
+`airlock doctor [--root <dir>] [--json]` checks config, Git, snapshots, and the audit ledger; `--json` prints a single UTF-8 JSON object on stdout and exits `0` when healthy or `1` when broken (see [Health diagnostics](#health-diagnostics)).
+
 Run the test suite (covers all 15 rules, Python 3.10 TOML fallback, hooks, live stdio MCP proxy, audit tamper/truncation detection, snapshot size limits, and live-Git rollback):
 
 ```bash
@@ -260,6 +262,32 @@ Every firewall decision and secret redaction (plus hook-triggered snapshots) is 
 airlock log
 airlock verify-log
 ```
+
+## Health diagnostics
+
+Run `airlock doctor --json` in CI to read a single UTF-8 JSON object from stdout.
+For example, a workspace using the defaults outside a Git repository reports:
+
+```json
+{
+  "version": "0.1.2",
+  "healthy": true,
+  "workspace_root": "/project",
+  "config": {"ok": true, "path": null, "firewall_mode": "enforce", "block_level": "HIGH"},
+  "git": {"binary": "/usr/bin/git", "repo_root": null},
+  "snapshots": {"enabled": true, "count": 0},
+  "audit": {"path": "/project/.airlock/audit.jsonl", "ok": true, "entries_checked": 0}
+}
+```
+
+A healthy audit exits with `0`. A broken or unreadable audit exits with `1` and
+sets `healthy` and `audit.ok` to `false`. The count is `null` if verification
+could not return a count. Missing Git or a workspace outside a repository disables
+snapshots without failing the check. Missing paths are `null`.
+If the configuration fails to load, the command exits with `1`, sets `healthy`
+and `config.ok` to `false`, reports only `ok` and `path` in `config`, and returns
+`null` for the three unchecked components. No audit events or raw config errors
+are included.
 
 ## Project layout
 
