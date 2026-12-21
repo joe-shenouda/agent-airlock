@@ -17,7 +17,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - README: added the PyPI badge and a live `pipx`/`uvx` install line now that the package is published on PyPI.
 - README: documented the read-only MCP server mode, added the M8ven Verified Publisher badge, and linked the privacy policy.
-- Project Homepage now points to the independent project page at https://www.shenouda.nl/agent-airlock/ while Repository stays on GitHub.
+- Project Homepage now points to the project page at https://www.shenouda.nl/agent-airlock/ instead of https://www.shenouda.nl/coding/.
 
 ### Fixed
 
@@ -37,4 +37,4 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
-- Restored the PEP 517 build-system floor to setuptools>=68.0 so offline `--no-deps` installs keep working; Dependabot now ignores setuptools and wheel bumps.
+- Restored the PEP 517 build-system floor to setuptools>=68.0 so offline `--no-deps` installs keep working; Dependabot now ignores setuptools and wheel bumps.
