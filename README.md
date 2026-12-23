@@ -7,6 +7,7 @@
 Stop **Claude Code**, **OpenAI Codex CLI**, and local **MCP servers** from leaking `.env` / `~/.ssh`, running destructive `rm -rf` or `git push --force`, or wrecking your repo with bash commands that native `/undo` cannot revert—in pure stdlib Python with zero Docker images and zero cloud API keys.
 
 [![M8ven Score](https://m8ven.ai/badge/mcp/joe-shenouda/agent-airlock)](https://m8ven.ai/mcp/joe-shenouda/agent-airlock?s=readme)
+[![Agent Airlock MCP server](https://mcprush.com/badge/agent-airlock-mcp/compact.svg)](https://mcprush.com/to/agent-airlock-mcp?ref=badge)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![CI](https://github.com/joe-shenouda/agent-airlock/actions/workflows/ci.yml/badge.svg)](https://github.com/joe-shenouda/agent-airlock/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/joe-shenouda/agent-airlock/badge)](https://securityscorecards.dev/viewer/?uri=github.com/joe-shenouda/agent-airlock)
