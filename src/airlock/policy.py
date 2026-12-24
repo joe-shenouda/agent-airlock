@@ -319,7 +319,45 @@ _INLINE_INTERPRETERS = frozenset({
     "python", "python3", "python3.10", "python3.11", "python3.12", "python3.13",
     "node", "nodejs", "perl", "ruby", "php", "lua",
 })
-_INLINE_STR_RE = re.compile(r"""(['"])((?:\\.|(?!\1).)+)\1""")
+def _inline_strings(script: str) -> list[str]:
+    """Return the contents of single- or double-quoted literals in an inline script.
+
+    Backslash escapes are kept exactly as written (matching the previous regex behaviour),
+    literals never span lines, and empty quotes are ignored. Linear scan, no backtracking.
+    """
+    out: list[str] = []
+    i = 0
+    n = len(script)
+    while i < n:
+        ch = script[i]
+        if ch not in ("'", '"'):
+            i += 1
+            continue
+        quote = ch
+        buf: list[str] = []
+        j = i + 1
+        closed = False
+        while j < n:
+            c = script[j]
+            if c == "\\" and j + 1 < n and script[j + 1] not in ("\n", "\r"):
+                buf.append(script[j : j + 2])
+                j += 2
+                continue
+            if c == quote:
+                closed = True
+                if buf:
+                    out.append("".join(buf))
+                i = j + 1
+                break
+            if c in ("\n", "\r"):
+                break
+            buf.append(c)
+            j += 1
+        if not closed:
+            i += 1
+    return out
+
+
 _REGEX_CHECKS = (
     ("AL003", PIPE_TO_SHELL_RE, "Remote script piped directly into an interpreter"),
     ("AL002", EXFIL_CURL_RE, "Outbound HTTP upload referencing local file or secret token"),
@@ -513,7 +551,7 @@ def _collect_shell_findings(
                 m = pattern.search(script)
                 if m:
                     findings.append(_make_finding(rule_id, msg, m.group(0)))
-            script_tokens = [m.group(2) for m in _INLINE_STR_RE.finditer(script)]
+            script_tokens = _inline_strings(script)
             for lit in script_tokens:
                 if _is_tamper_target(lit):
                     findings.append(
