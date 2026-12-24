@@ -17,6 +17,8 @@ from airlock.installer import (
     resolve_default_command_prefix,
     install_claude_hooks,
     install_codex_hooks,
+    install_cursor_hooks,
+    install_gemini_hooks,
     uninstall_hooks,
 )
 from airlock.mcp_proxy import preview_client_frames, run_mcp_proxy
@@ -43,6 +45,10 @@ def _cmd_init(args: argparse.Namespace) -> int:
         installed.append(install_claude_hooks(root, command_prefix=command_prefix))
     if "codex" in targets:
         installed.append(install_codex_hooks(root, command_prefix=command_prefix))
+    if "gemini" in targets:
+        installed.append(install_gemini_hooks(root, command_prefix=command_prefix))
+    if "cursor" in targets:
+        installed.append(install_cursor_hooks(root, command_prefix=command_prefix))
 
     print(f"agent-airlock v{__version__} initialized in {root}")
     for p in scaffolded:
@@ -311,11 +317,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_init = sub.add_parser("init", help="Install Airlock hooks and scaffold .airlock.toml")
     p_init.add_argument("--root", default=".")
-    p_init.add_argument("--agent", action="append", choices=["claude", "codex"])
+    p_init.add_argument("--agent", action="append", choices=["claude", "codex", "gemini", "cursor"])
     p_init.add_argument("--command-prefix", default=None, help="Override the airlock executable prefix written into hooks")
     p_init.set_defaults(func=_cmd_init)
 
-    p_un = sub.add_parser("uninstall", help="Remove Airlock hooks from .claude and .codex")
+    p_un = sub.add_parser("uninstall", help="Remove Airlock hooks from .claude, .codex, .gemini, and .cursor")
     p_un.add_argument("--root", default=".")
     p_un.set_defaults(func=_cmd_uninstall)
 

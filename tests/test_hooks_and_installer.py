@@ -13,6 +13,8 @@ from airlock.installer import (
     resolve_default_command_prefix,
     install_claude_hooks,
     install_codex_hooks,
+    install_cursor_hooks,
+    install_gemini_hooks,
     uninstall_hooks,
 )
 
@@ -116,3 +118,25 @@ class TestHooksAndInstaller(unittest.TestCase):
         data = json.loads(claude_p.read_text(encoding="utf-8"))
         cmd = data["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
         self.assertTrue(cmd.startswith("/opt/venv/bin/airlock hook pre-tool-use"))
+
+    def test_gemini_and_cursor_hooks_install_and_uninstall(self) -> None:
+        gemini_p = install_gemini_hooks(self.root, command_prefix="airlock")
+        cursor_p = install_cursor_hooks(self.root, command_prefix="airlock")
+        # Idempotent second install
+        install_gemini_hooks(self.root, command_prefix="airlock")
+        install_cursor_hooks(self.root, command_prefix="airlock")
+
+        g_data = json.loads(gemini_p.read_text(encoding="utf-8"))
+        self.assertEqual(len(g_data["hooks"]["BeforeTool"]), 1)
+        self.assertIn("airlock hook pre-tool-use --json", g_data["hooks"]["BeforeTool"][0]["hooks"][0]["command"])
+
+        c_data = json.loads(cursor_p.read_text(encoding="utf-8"))
+        self.assertEqual(c_data["version"], 1)
+        self.assertEqual(len(c_data["hooks"]["beforeShellExecution"]), 1)
+
+        touched = uninstall_hooks(self.root)
+        self.assertIn(gemini_p, touched)
+        self.assertIn(cursor_p, touched)
+        self.assertNotIn("BeforeTool", json.loads(gemini_p.read_text(encoding="utf-8")).get("hooks", {}))
+        self.assertNotIn("beforeShellExecution", json.loads(cursor_p.read_text(encoding="utf-8")).get("hooks", {}))
+
