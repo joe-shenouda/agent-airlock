@@ -155,22 +155,103 @@ def install_codex_hooks(
     _atomic_write_json(hooks_path, data)
     return hooks_path
 
+def install_gemini_hooks(
+    workspace_root: Path,
+    *,
+    command_prefix: str = "airlock",
+) -> Path:
+    """Install Airlock BeforeTool + SessionEnd hooks into .gemini/settings.json."""
+    settings_path = workspace_root / ".gemini" / "settings.json"
+    if settings_path.is_file():
+        shutil.copy2(settings_path, settings_path.with_suffix(".json.airlock.bak"))
+
+    data = _read_json_or_empty(settings_path)
+    hooks_obj = data.setdefault("hooks", {})
+    desired = {
+        "BeforeTool": [
+            {
+                "matcher": ".*",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": f"{command_prefix} hook pre-tool-use --json",
+                    }
+                ],
+            }
+        ],
+        "SessionEnd": [
+            {
+                "matcher": "",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": f"{command_prefix} hook stop",
+                    }
+                ],
+            }
+        ],
+    }
+
+    for event_name, desired_groups in desired.items():
+        existing = hooks_obj.get(event_name, [])
+        if not isinstance(existing, list):
+            existing = []
+        if not _has_airlock_hook(existing):
+            existing.extend(desired_groups)
+        hooks_obj[event_name] = existing
+
+    _atomic_write_json(settings_path, data)
+    return settings_path
+
+
+def install_cursor_hooks(
+    workspace_root: Path,
+    *,
+    command_prefix: str = "airlock",
+) -> Path:
+    """Install Airlock pre-execution hooks into .cursor/hooks.json."""
+    hooks_path = workspace_root / ".cursor" / "hooks.json"
+    if hooks_path.is_file():
+        shutil.copy2(hooks_path, hooks_path.with_suffix(".json.airlock.bak"))
+
+    data = _read_json_or_empty(hooks_path)
+    data.setdefault("version", 1)
+    hooks_obj = data.setdefault("hooks", {})
+    desired = {
+        "beforeShellExecution": [{"command": f"{command_prefix} hook pre-tool-use --json"}],
+        "beforeReadFile": [{"command": f"{command_prefix} hook pre-tool-use --json"}],
+        "stop": [{"command": f"{command_prefix} hook stop"}],
+    }
+
+    for event_name, desired_entries in desired.items():
+        existing = hooks_obj.get(event_name, [])
+        if not isinstance(existing, list):
+            existing = []
+        if not any(AIRLOCK_MARKER in str(item.get("command", "")) for item in existing if isinstance(item, dict)):
+            existing.extend(desired_entries)
+        hooks_obj[event_name] = existing
+
+    _atomic_write_json(hooks_path, data)
+    return hooks_path
+
+
 def uninstall_hooks(workspace_root: Path) -> list[Path]:
-    """Remove Airlock hook entries cleanly from .claude/settings.json and .codex/hooks.json."""
+    """Remove Airlock hook entries cleanly from Claude, Codex, Gemini CLI, and Cursor configs."""
     touched: list[Path] = []
 
-    claude_path = workspace_root / ".claude" / "settings.json"
-    if claude_path.is_file():
-        data = _read_json_or_empty(claude_path)
-        hooks_obj = data.get("hooks")
-        if isinstance(hooks_obj, dict):
-            for event_name in list(hooks_obj.keys()):
-                if isinstance(hooks_obj[event_name], list):
-                    hooks_obj[event_name] = _strip_airlock_hooks(hooks_obj[event_name])
-                    if not hooks_obj[event_name]:
-                        del hooks_obj[event_name]
-            _atomic_write_json(claude_path, data)
-            touched.append(claude_path)
+    for rel in ((".claude", "settings.json"), (".gemini", "settings.json")):
+        cfg_path = workspace_root / rel[0] / rel[1]
+        if cfg_path.is_file():
+            data = _read_json_or_empty(cfg_path)
+            hooks_obj = data.get("hooks")
+            if isinstance(hooks_obj, dict):
+                for event_name in list(hooks_obj.keys()):
+                    if isinstance(hooks_obj[event_name], list):
+                        hooks_obj[event_name] = _strip_airlock_hooks(hooks_obj[event_name])
+                        if not hooks_obj[event_name]:
+                            del hooks_obj[event_name]
+                _atomic_write_json(cfg_path, data)
+                touched.append(cfg_path)
 
     codex_path = workspace_root / ".codex" / "hooks.json"
     if codex_path.is_file():
@@ -182,6 +263,24 @@ def uninstall_hooks(workspace_root: Path) -> list[Path]:
                     del data[event_name]
         _atomic_write_json(codex_path, data)
         touched.append(codex_path)
+
+    cursor_path = workspace_root / ".cursor" / "hooks.json"
+    if cursor_path.is_file():
+        data = _read_json_or_empty(cursor_path)
+        hooks_obj = data.get("hooks")
+        if isinstance(hooks_obj, dict):
+            for event_name in list(hooks_obj.keys()):
+                if isinstance(hooks_obj[event_name], list):
+                    remaining = [
+                        item for item in hooks_obj[event_name]
+                        if not (isinstance(item, dict) and AIRLOCK_MARKER in str(item.get("command", "")))
+                    ]
+                    if remaining:
+                        hooks_obj[event_name] = remaining
+                    else:
+                        del hooks_obj[event_name]
+            _atomic_write_json(cursor_path, data)
+            touched.append(cursor_path)
 
     return touched
 

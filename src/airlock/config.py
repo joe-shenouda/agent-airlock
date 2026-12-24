@@ -34,7 +34,17 @@ DEFAULT_PROTECTED_PATHS: tuple[str, ...] = (
     ".claude/settings.local.json",
     ".codex/hooks.json",
     ".codex/config.toml",
+    ".gemini/settings.json",
+    ".cursor/hooks.json",
     ".airlock.toml",
+)
+
+DEFAULT_SAFE_EXTERNAL_PATHS: tuple[str, ...] = (
+    "/dev/null",
+    "/dev/stdout",
+    "/dev/stderr",
+    "/tmp",
+    "/tmp/*",
 )
 
 @dataclass(frozen=True)
@@ -45,6 +55,7 @@ class FirewallConfig:
     protected_paths: tuple[str, ...] = DEFAULT_PROTECTED_PATHS
     disabled_rules: tuple[str, ...] = ()
     allowed_command_prefixes: tuple[str, ...] = ()
+    safe_external_paths: tuple[str, ...] = DEFAULT_SAFE_EXTERNAL_PATHS
 
 @dataclass(frozen=True)
 class SnapshotConfig:
@@ -174,6 +185,9 @@ def load_config(workspace_root: Path | None = None) -> AirlockConfig:
     custom_paths = tuple(str(p) for p in fw_raw.get("protected_paths", ()))
     merged_paths = tuple(dict.fromkeys((*DEFAULT_PROTECTED_PATHS, *custom_paths)))
 
+    custom_safe_ext = tuple(str(p) for p in fw_raw.get("safe_external_paths", ()))
+    merged_safe_ext = tuple(dict.fromkeys((*DEFAULT_SAFE_EXTERNAL_PATHS, *custom_safe_ext)))
+
     return AirlockConfig(
         workspace_root=root,
         config_file=cfg_path,
@@ -186,6 +200,7 @@ def load_config(workspace_root: Path | None = None) -> AirlockConfig:
             allowed_command_prefixes=tuple(
                 str(p) for p in fw_raw.get("allowed_command_prefixes", ())
             ),
+            safe_external_paths=merged_safe_ext,
         ),
         snapshots=SnapshotConfig(
             enabled=bool(sn_raw.get("enabled", True)),
