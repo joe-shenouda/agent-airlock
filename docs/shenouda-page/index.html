@@ -12,24 +12,24 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#07111f">
-<title>agent-airlock — Firewall, Shadow Undo &amp; MCP Guard for AI Coding Agents</title>
-<meta name="description" content="agent-airlock is a zero-dependency local firewall, secret exfiltration guard, stdio MCP proxy, read-only MCP inspection server, and hidden-Git shadow time-machine for AI coding agents.">
+<title>agent-airlock — Firewall &amp; MCP Guard for AI Coding Agents</title>
+<meta name="description" content="agent-airlock is a zero-dependency local firewall and secret guard for AI coding agents: MCP proxy, read-only inspection and shadow undo.">
 <meta name="author" content="Joseph Shenouda">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <link rel="canonical" href="https://www.shenouda.nl/agent-airlock/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Joseph Shenouda">
-<meta property="og:title" content="agent-airlock — Firewall, Shadow Undo &amp; MCP Guard for AI Coding Agents">
-<meta property="og:description" content="Zero-Docker local firewall, secret exfiltration guard, stdio MCP proxy, read-only MCP server, and shell-safe instant undo for Claude Code, Codex CLI, and local MCP servers.">
+<meta property="og:title" content="agent-airlock — Firewall &amp; MCP Guard for AI Coding Agents">
+<meta property="og:description" content="Zero-Docker local firewall, secret guard and shell-safe undo for Claude Code, Codex CLI and MCP servers.">
 <meta property="og:url" content="https://www.shenouda.nl/agent-airlock/">
-<meta property="og:image" content="https://www.shenouda.nl/og/v2/home.png">
+<meta property="og:image" content="https://www.shenouda.nl/og/v2/agent-airlock.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="agent-airlock — Firewall, Shadow Undo &amp; MCP Guard for AI Coding Agents">
-<meta name="twitter:description" content="Zero-Docker local firewall, secret exfiltration guard, stdio MCP proxy, read-only MCP server, and shell-safe instant undo for AI coding agents.">
-<meta name="twitter:image" content="https://www.shenouda.nl/og/v2/home.png">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"agent-airlock","alternateName":"airlock","url":"https://www.shenouda.nl/agent-airlock/","description":"Local-first firewall, secret exfiltration guard, stdio MCP proxy, read-only MCP inspection server, and hidden-Git shadow time-machine for AI coding agents.","applicationCategory":"DeveloperApplication","operatingSystem":"Windows, macOS, Linux","inLanguage":"en","softwareVersion":"0.1.3","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"sameAs":["https://github.com/joe-shenouda/agent-airlock","https://pypi.org/project/agent-airlock-cli/"],"author":{"@type":"Person","name":"Joseph Shenouda","url":"https://www.shenouda.nl/"},"publisher":{"@type":"Person","name":"Joseph Shenouda","url":"https://www.shenouda.nl/"}}</script>
+<meta name="twitter:title" content="agent-airlock — Firewall &amp; MCP Guard for AI Coding Agents">
+<meta name="twitter:description" content="Zero-Docker local firewall, secret guard and shell-safe undo for Claude Code, Codex CLI and MCP servers.">
+<meta name="twitter:image" content="https://www.shenouda.nl/og/v2/agent-airlock.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "agent-airlock", "alternateName": "airlock", "url": "https://www.shenouda.nl/agent-airlock/", "description": "agent-airlock is a zero-dependency local firewall and secret guard for AI coding agents: MCP proxy, read-only inspection and shadow undo.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Windows, macOS, Linux", "inLanguage": "en", "softwareVersion": "0.1.3", "license": "https://opensource.org/licenses/MIT", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "sameAs": ["https://github.com/joe-shenouda/agent-airlock", "https://pypi.org/project/agent-airlock-cli/"], "author": {"@type": "Person", "name": "Joseph Shenouda", "url": "https://www.shenouda.nl/"}, "publisher": {"@type": "Person", "name": "Joseph Shenouda", "url": "https://www.shenouda.nl/"}}</script>
 <style>
 @font-face{font-family:'DM Sans';font-style:normal;font-weight:400;src:url(/cf-fonts/v/dm-sans/5.2.8/latin/wght/normal.woff2) format('woff2');font-display:swap;}
 :root{
@@ -217,7 +217,7 @@ footer a:hover{color:#fff}
       <div class="card">
         <span class="tag">Firewall</span>
         <h3>Deterministic command &amp; file policy</h3>
-        <p>Rules AL001&ndash;AL015 evaluate shell commands, file operations, and MCP tool arguments. Blocks secret access, exfiltration, pipe-to-shell, destructive Git, tampering, privilege escalation, broad <code>git add</code>, and more. Malformed hook payloads fail closed.</p>
+        <p>Rules AL001&ndash;AL015 evaluate shell commands, file operations, and MCP tool arguments. Blocks secret access, exfiltration, pipe-to-shell, destructive Git, tampering, privilege escalation, broad <code>git add</code>, and more. Malformed hook payloads fail closed. Allowed command prefixes are checked per shell segment; nested <code>sh</code>/<code>bash</code>/<code>zsh</code>/<code>pwsh -c</code> wrappers and command substitutions are unwrapped, and commands with substitutions are never short-circuited.</p>
       </div>
       <div class="card">
         <span class="tag">Shadow time-machine</span>
@@ -232,7 +232,7 @@ footer a:hover{color:#fff}
       <div class="card">
         <span class="tag">MCP server</span>
         <h3>Read-only policy tools for assistants</h3>
-        <p><code>airlock mcp --root .</code> exposes six read-only, idempotent tools with explicit MCP annotations so assistants can preview a command or path decision without executing anything.</p>
+        <p><code>airlock mcp --root .</code> exposes six read-only, idempotent tools with explicit MCP annotations so assistants can preview a command or path decision without executing anything. A root <code>SKILL.md</code> registers the skill (<code>npx skills add joe-shenouda/agent-airlock</code>).</p>
       </div>
       <div class="card">
         <span class="tag">Audit ledger</span>
@@ -241,8 +241,8 @@ footer a:hover{color:#fff}
       </div>
       <div class="card">
         <span class="tag">Hooks</span>
-        <h3>Claude Code &amp; Codex CLI integration</h3>
-        <p><code>airlock init</code> installs PreToolUse and Stop hooks into <code>.claude/settings.json</code> and <code>.codex/hooks.json</code>, preserves your existing hooks, and adds <code>.airlock/</code> to <code>.gitignore</code> when present.</p>
+        <h3>Claude Code, Codex, Gemini CLI &amp; Cursor integration</h3>
+        <p><code>airlock init</code> installs PreToolUse and Stop hooks into <code>.claude/settings.json</code> and <code>.codex/hooks.json</code> (and <code>.gemini/settings.json</code> or <code>.cursor/hooks.json</code> with <code>--agent gemini</code> / <code>--agent cursor</code>), preserves your existing hooks, and adds <code>.airlock/</code> to <code>.gitignore</code> when present.</p>
       </div>
     </div>
   </div>
@@ -345,6 +345,9 @@ airlock verify-log</div>
   <div class="wrap">
     <div>&copy; 2026 Joseph Shenouda &middot; <a href="https://www.shenouda.nl/">www.shenouda.nl</a> &middot; <a href="https://github.com/joe-shenouda/agent-airlock" target="_blank" rel="noopener">agent-airlock on GitHub</a></div>
     <div><a href="https://pypi.org/project/agent-airlock-cli/" target="_blank" rel="noopener">PyPI</a> &middot; <a href="https://m8ven.ai/mcp/joe-shenouda/agent-airlock" target="_blank" rel="noopener">M8ven</a> &middot; MIT License</div>
+  </div>
+  <div class="wrap" style="display:block;border-top:1px solid rgba(159,180,199,.22);margin-top:22px;padding-top:16px;line-height:1.9">
+    <p style="margin:0"><strong>Also published on shenouda.nl:</strong> <a style="display:inline" href="https://www.shenouda.nl/threat-actor/">Threat Actor Intelligence Platform</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/comparison/">CTI Directory &amp; Pricing Explorer</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/cti-handbook/">Cyber Intel Handbook</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/cyber-intel-en/">The Epic CTI Handbook</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/2025-breach-audit/">2025 Global Corporate Breach Audit</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/cybersecurity-essentials/">Cybersecurity Essentials, Master Edition</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/red-blue-purple-team/">Red Blue Purple Teaming Strategy</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/zen-osi-model/">The ZEN OSI Model</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/index.html">Cyber Consult</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/joe-shenouda-consult/">Insights &amp; Advisory</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/projects/">All 174 projects</a></p>
   </div>
 </footer>
 </body>
