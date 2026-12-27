@@ -10,8 +10,8 @@ Stop **Claude Code**, **OpenAI Codex CLI**, and local **MCP servers** from leaki
 [![Agent Airlock MCP server](https://mcprush.com/badge/agent-airlock-mcp/compact.svg)](https://mcprush.com/to/agent-airlock-mcp?ref=badge)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![CI](https://github.com/joe-shenouda/agent-airlock/actions/workflows/ci.yml/badge.svg)](https://github.com/joe-shenouda/agent-airlock/actions/workflows/ci.yml)
-[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/joe-shenouda/agent-airlock/badge)](https://securityscorecards.dev/viewer/?uri=github.com/joe-shenouda/agent-airlock)
-[![PyPI](https://img.shields.io/pypi/v/agent-airlock-cli.svg)](https://pypi.org/project/agent-airlock-cli/)
+[![OpenSSF Scorecard](https://raw.githubusercontent.com/joe-shenouda/joe-shenouda/main/assets/badges/scorecard-agent-airlock.svg)](https://securityscorecards.dev/viewer/?uri=github.com/joe-shenouda/agent-airlock)
+[![PyPI](https://badgen.net/pypi/v/agent-airlock-cli?color=007ec6)](https://pypi.org/project/agent-airlock-cli/)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![Zero dependencies](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen.svg)](#requirements)
 
