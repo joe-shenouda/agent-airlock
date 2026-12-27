@@ -34,6 +34,14 @@ from airlock.snapshot import (
     prune_snapshots,
     restore_snapshot,
 )
+from airlock.workbench import (
+    POLICY_PACKS,
+    audit_mcp_config,
+    build_audit_report_html,
+    findings_to_sarif,
+    get_policy_pack,
+    simulate_scenarios,
+)
 
 def _cmd_init(args: argparse.Namespace) -> int:
     root = Path(args.root).resolve()
@@ -307,6 +315,126 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         print(f"  Audit chain    : {'OK' if healthy else 'BROKEN'} ({entries} entries)")
     return 0 if healthy else 1
 
+def _cmd_pack(args: argparse.Namespace) -> int:
+    if args.pack_action == "list":
+        for p in POLICY_PACKS.values():
+            print(f"{p.name:18s}  mode={p.mode:7s}  block>={p.block_level:8s}  {p.summary}")
+        return 0
+    if not args.name:
+        sys.stderr.write("Usage: airlock pack show|apply <strict-prod|soc2|pci-dss|research-sandbox>\n")
+        return 2
+    try:
+        pack = get_policy_pack(args.name)
+    except ValueError as exc:
+        sys.stderr.write(f"{exc}\n")
+        return 2
+    toml_text = pack.render_toml()
+    if args.pack_action == "show":
+        print(toml_text)
+        return 0
+    root = Path(args.root).resolve()
+    target = root / ".airlock.toml"
+    target.write_text(toml_text, encoding="utf-8")
+    print(f"Applied policy pack '{pack.name}' -> {target}")
+    return 0
+
+
+def _cmd_simulate(args: argparse.Namespace) -> int:
+    root = Path(args.root).resolve()
+    config = get_policy_pack(args.pack).to_config(root) if args.pack else load_config(root)
+    scenarios: list[dict[str, str]] = []
+    for c in args.command or []:
+        scenarios.append({"kind": "command", "command": c})
+    for p in args.path or []:
+        scenarios.append({"kind": "file", "path": p, "operation": args.operation})
+    if args.file:
+        for line in Path(args.file).read_text(encoding="utf-8").splitlines():
+            s = line.strip()
+            if not s or s.startswith("#"):
+                continue
+            if s.startswith("FILE:"):
+                scenarios.append({"kind": "file", "path": s[5:].strip(), "operation": args.operation})
+            else:
+                scenarios.append({"kind": "command", "command": s})
+    if not scenarios:
+        sys.stderr.write("airlock simulate: provide --command, --path, or --file\n")
+        return 2
+
+    report = simulate_scenarios(scenarios, config)
+    if args.format == "json":
+        print(json.dumps(report, indent=2))
+    elif args.format == "sarif":
+        all_findings: list[dict[str, object]] = []
+        for r in report["results"]:
+            for f in r["findings"]:
+                all_findings.append({**f, "subject": r["subject"]})
+        print(json.dumps(findings_to_sarif(all_findings, artifact_uri=".airlock.toml"), indent=2))
+    else:
+        print(f"Simulation ({report['mode']}, block>={report['block_level']}): {report['allowed']}/{report['total']} allowed, {report['blocked']} blocked")
+        for r in report["results"]:
+            tag = "ALLOW" if r["allowed"] else "BLOCK"
+            print(f"  [{tag}] {r['subject']}")
+            for f in r["findings"]:
+                print(f"      - [{f['severity']}] {f['rule_id']}: {f['message']}")
+    return 2 if report["blocked"] > 0 else 0
+
+
+def _cmd_audit_mcp(args: argparse.Namespace) -> int:
+    cfg_path = Path(args.config).resolve()
+    try:
+        report = audit_mcp_config(cfg_path)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        sys.stderr.write(f"MCP audit error: {exc}\n")
+        return 1
+
+    if args.format == "json":
+        print(json.dumps(report, indent=2))
+    elif args.format == "sarif":
+        print(json.dumps(findings_to_sarif(report["findings"], artifact_uri=cfg_path.name), indent=2))
+    else:
+        print(f"MCP Config Audit: {cfg_path.name}  |  Servers: {report['servers_audited']}  |  Risk: {report['overall_risk_score']}/100 (Grade {report['grade']})")
+        for srv in report["servers"]:
+            print(f"  - {srv['name']}: risk={srv['risk_score']}/100 wrapped={srv['wrapped_with_airlock']}")
+            for f in srv["findings"]:
+                print(f"      [{f['severity']}] {f['rule_id']}: {f['message']}")
+                print(f"         Fix: {f['remediation']}")
+    has_high = any(f["severity"] in ("CRITICAL", "HIGH") for f in report["findings"])
+    return 2 if has_high else 0
+
+
+def _cmd_report(args: argparse.Namespace) -> int:
+    config = load_config(Path(args.root).resolve())
+    log_file = config.workspace_root / config.audit.log_path
+    if args.format == "html":
+        output = build_audit_report_html(log_file, limit=args.limit)
+    elif args.format == "sarif":
+        events = read_events(log_file, limit=args.limit)
+        findings = []
+        for ev in events:
+            if str(ev.get("action", "")).lower() != "block":
+                continue
+            details = ev.get("details") if isinstance(ev.get("details"), dict) else {}
+            rids = details.get("rule_ids") or ["AL000"]
+            for rid in rids:
+                findings.append({
+                    "rule_id": str(rid),
+                    "severity": "HIGH",
+                    "message": f"Blocked {ev.get('source', 'agent')} action: {ev.get('subject', '')}",
+                })
+        output = json.dumps(findings_to_sarif(findings, artifact_uri=config.audit.log_path), indent=2)
+    else:
+        events = read_events(log_file, limit=args.limit)
+        ver = verify_chain(log_file)
+        output = json.dumps({"verified": ver.ok, "entries_checked": ver.entries_checked, "events": events}, indent=2)
+
+    if args.out:
+        Path(args.out).write_text(output, encoding="utf-8")
+        print(f"Wrote {args.format.upper()} audit report -> {args.out}")
+    else:
+        print(output)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="airlock",
@@ -339,6 +467,34 @@ def build_parser() -> argparse.ArgumentParser:
     p_chk.add_argument("--root", default=".")
     p_chk.add_argument("--format", choices=["text", "json"], default="text")
     p_chk.set_defaults(func=_cmd_check)
+
+    p_pack = sub.add_parser("pack", help="List, preview, or apply compliance policy packs (strict-prod, soc2, pci-dss, research-sandbox)")
+    p_pack.add_argument("pack_action", choices=["list", "show", "apply"])
+    p_pack.add_argument("name", nargs="?", default=None)
+    p_pack.add_argument("--root", default=".")
+    p_pack.set_defaults(func=_cmd_pack)
+
+    p_sim = sub.add_parser("simulate", help="Simulate commands or file ops against a policy pack or .airlock.toml")
+    p_sim.add_argument("--pack", choices=sorted(POLICY_PACKS.keys()), default=None)
+    p_sim.add_argument("--command", action="append", default=[])
+    p_sim.add_argument("--path", action="append", default=[])
+    p_sim.add_argument("--operation", default="Read")
+    p_sim.add_argument("--file", default=None, help="Newline-delimited scenario file (prefix FILE: for paths)")
+    p_sim.add_argument("--format", choices=["text", "json", "sarif"], default="text")
+    p_sim.add_argument("--root", default=".")
+    p_sim.set_defaults(func=_cmd_simulate)
+
+    p_amcp = sub.add_parser("audit-mcp", help="Audit an MCP config file (claude_desktop_config.json / .mcp.json) for risk & leaked secrets")
+    p_amcp.add_argument("config", help="Path to MCP JSON configuration file")
+    p_amcp.add_argument("--format", choices=["text", "json", "sarif"], default="text")
+    p_amcp.set_defaults(func=_cmd_audit_mcp)
+
+    p_rep = sub.add_parser("report", help="Export the hash-chained audit ledger as HTML dashboard, SARIF 2.1, or JSON")
+    p_rep.add_argument("--format", choices=["html", "sarif", "json"], default="html")
+    p_rep.add_argument("--limit", type=int, default=500)
+    p_rep.add_argument("--out", default=None, help="Write report to file path instead of stdout")
+    p_rep.add_argument("--root", default=".")
+    p_rep.set_defaults(func=_cmd_report)
 
     p_snap = sub.add_parser("snap", help="Capture a manual hidden Git shadow snapshot")
     p_snap.add_argument("--label", default="manual")

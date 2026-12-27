@@ -62,6 +62,16 @@ airlock diff        # Inspect every change including untracked files
 airlock undo        # Restore the entire workspace in <100ms (real git log untouched)
 ```
 
+### 3. Compliance Packs, MCP Config Risk Auditor & Executive Audit Dashboard
+
+```bash
+airlock pack list                                        # strict-prod, soc2, pci-dss, research-sandbox
+airlock pack apply strict-prod                           # Write turnkey .airlock.toml
+airlock audit-mcp ~/.claude/claude_desktop_config.json   # Score MCP configs for leaked keys & unwrapped servers
+airlock simulate --pack strict-prod --file scenarios.txt --format sarif
+airlock report --format html --out airlock-audit.html    # Self-contained SHA-256 verified HTML dashboard
+```
+
 ---
 
 ## Quick Start (30 Seconds)
