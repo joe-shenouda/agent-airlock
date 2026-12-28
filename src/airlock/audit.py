@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import threading
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -11,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 GENESIS_HASH = "0" * 64
+_APPEND_LOCK = threading.Lock()
 
 @dataclass(frozen=True)
 class AuditVerification:
@@ -47,7 +50,8 @@ def _anchor_path(log_file: Path) -> Path:
 def _write_anchor(log_file: Path, entries: int, entry_hash: str) -> None:
     anchor = _anchor_path(log_file)
     anchor.parent.mkdir(parents=True, exist_ok=True)
-    tmp = anchor.with_name(anchor.name + ".tmp")
+    # One unique temp file per writer: concurrent appends must never race on a shared .tmp path.
+    tmp = anchor.with_name(f"{anchor.name}.{os.getpid()}.{threading.get_ident()}.tmp")
     payload = json.dumps({"entries": entries, "entry_hash": entry_hash}, sort_keys=True) + "\n"
     # On Windows a just-written file can be briefly locked (WinError 32); retry the atomic replace.
     for attempt in range(6):
@@ -80,28 +84,29 @@ def append_event(
     details: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Append a hash-chained event to the local audit ledger."""
-    log_file.parent.mkdir(parents=True, exist_ok=True)
-    prev_count, prev_hash = _chain_tail(log_file)
+    with _APPEND_LOCK:
+        log_file.parent.mkdir(parents=True, exist_ok=True)
+        prev_count, prev_hash = _chain_tail(log_file)
 
-    payload: dict[str, Any] = {
-        "ts": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
-        "source": source,
-        "event_type": event_type,
-        "action": action,
-        "subject": subject[:300],
-        "details": details or {},
-    }
-    entry_hash = _compute_entry_hash(prev_hash, payload)
-    record = {
-        "prev_hash": prev_hash,
-        "entry_hash": entry_hash,
-        **payload,
-    }
+        payload: dict[str, Any] = {
+            "ts": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+            "source": source,
+            "event_type": event_type,
+            "action": action,
+            "subject": subject[:300],
+            "details": details or {},
+        }
+        entry_hash = _compute_entry_hash(prev_hash, payload)
+        record = {
+            "prev_hash": prev_hash,
+            "entry_hash": entry_hash,
+            **payload,
+        }
 
-    with log_file.open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(record, sort_keys=True, ensure_ascii=True) + "\n")
-    _write_anchor(log_file, prev_count + 1, entry_hash)
-    return record
+        with log_file.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(record, sort_keys=True, ensure_ascii=True) + "\n")
+        _write_anchor(log_file, prev_count + 1, entry_hash)
+        return record
 
 def read_events(log_file: Path, limit: int = 50) -> list[dict[str, Any]]:
     if not log_file.is_file():
