@@ -61,6 +61,26 @@ class TestAuditLedger(unittest.TestCase):
         self.assertFalse(res.ok)
         self.assertIn("missing", res.error or "")
 
+    def test_concurrent_appends_keep_chain_and_anchor_consistent(self) -> None:
+        from concurrent.futures import ThreadPoolExecutor
+
+        def add(i: int) -> None:
+            append_event(
+                self.log,
+                source="mcp",
+                event_type="tools/call",
+                action="redacted",
+                subject=f"id:{i}",
+            )
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            list(pool.map(add, range(40)))
+
+        res = verify_chain(self.log)
+        self.assertTrue(res.ok, res.error)
+        self.assertEqual(res.entries_checked, 40)
+        self.assertEqual(len(read_events(self.log, limit=0)), 40)
+
     def test_write_anchor_retries_transient_permission_error(self) -> None:
         from unittest import mock
 
