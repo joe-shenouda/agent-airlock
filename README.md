@@ -15,7 +15,9 @@ Stop **Claude Code**, **OpenAI Codex CLI**, and local **MCP servers** from leaki
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![Zero dependencies](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen.svg)](#requirements)
 
-![agent-airlock blocking secret exfiltration and undoing bash damage](docs/assets/demo.gif)
+![agent-airlock HTML audit dashboard with verified hash chain, rule breakdown and audit timeline](docs/assets/screenshot.png)
+
+![agent-airlock terminal demo: policy packs, batch simulation, MCP config audit and HTML audit report](docs/assets/demo.gif)
 
 </div>
 
