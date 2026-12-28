@@ -322,7 +322,7 @@ For example, a workspace using the defaults outside a Git repository reports:
 
 ```json
 {
-  "version": "0.1.2",
+  "version": "0.1.3",
   "healthy": true,
   "workspace_root": "/project",
   "config": {"ok": true, "path": null, "firewall_mode": "enforce", "block_level": "HIGH"},
