@@ -124,6 +124,18 @@ footer a{color:#cfe0ec}
 footer a:hover{color:#fff}
 @media(max-width:900px){.hero-grid,.split{grid-template-columns:1fr}.grid-3{grid-template-columns:1fr 1fr}.stats{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:640px){.grid-2,.grid-3{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.nav-links{display:none}.hero{padding:54px 0 46px}main section{padding:52px 0}}
+
+/* --- Image showcase (2026-12-30) --- */
+.shot-frame { position: relative; border-radius: 22px; padding: 10px; background: linear-gradient(135deg, var(--teal-2,#28c7a9), rgba(104,160,255,.42) 42%, rgba(255,255,255,.12) 78%, var(--teal-2,#28c7a9)); box-shadow: 0 36px 90px rgba(7,17,31,.35), 0 0 0 1px rgba(255,255,255,.06); margin: 34px 0 0; }
+.shot-inner { border-radius: 14px; overflow: hidden; background: #050d18; border: 1px solid rgba(255,255,255,.08); }
+.shot-bar { display: flex; align-items: center; gap: 7px; padding: 10px 14px; background: linear-gradient(180deg,#0f2033,#0a1625); border-bottom: 1px solid rgba(255,255,255,.07); }
+.shot-bar i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; background: #ff5f57; flex: 0 0 auto; }
+.shot-bar i:nth-child(2) { background: #febc2e; }
+.shot-bar i:nth-child(3) { background: #28c840; }
+.shot-url { margin-left: 10px; flex: 1; min-width: 0; font: 600 11.5px/1 var(--mono, monospace); color: #9fb4c7; background: rgba(255,255,255,.055); border: 1px solid rgba(255,255,255,.08); border-radius: 999px; padding: 6px 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shot-frame img { display: block; width: 100%; height: auto; margin: 0; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: #050d18 !important; transition: transform .55s cubic-bezier(.2,.7,.2,1); }
+.shot-frame:hover img { transform: scale(1.015); }
+@media (max-width: 900px) { .shot-frame { padding: 7px; border-radius: 17px; } .shot-bar { padding: 8px 10px; } .shot-url { font-size: 10.5px; padding: 5px 10px; } }
 </style>
 </head>
 <body>
@@ -365,8 +377,8 @@ airlock audit-mcp .mcp.json
 airlock report --format html --out airlock-audit.html</div>
     </div>
     <div style="margin-top:38px">
-      <img class="demo" src="screenshot.png" alt="agent-airlock HTML audit dashboard showing 8 verified events, blocked and allowed counts, rule breakdown and audit timeline" loading="lazy" width="1440" height="900">
-      <img class="demo" src="demo.gif?v=2" alt="agent-airlock terminal demo: listing policy packs, simulating six scenarios against strict-prod, auditing .mcp.json and exporting the HTML audit report" loading="lazy" width="960" height="540" style="margin-top:22px">
+      <div class="shot-frame"><div class="shot-inner"><div class="shot-bar"><i></i><i></i><i></i><span class="shot-url">www.shenouda.nl/agent-airlock/</span></div><img class="demo" src="screenshot.png" alt="agent-airlock HTML audit dashboard showing 8 verified events, blocked and allowed counts, rule breakdown and audit timeline" loading="lazy" width="1440" height="900"></div></div>
+      <div class="shot-frame"><div class="shot-inner"><div class="shot-bar"><i></i><i></i><i></i><span class="shot-url">www.shenouda.nl/agent-airlock/</span></div><img class="demo" src="demo.gif?v=2" alt="agent-airlock terminal demo: listing policy packs, simulating six scenarios against strict-prod, auditing .mcp.json and exporting the HTML audit report" loading="lazy" width="960" height="540" style="margin-top:22px"></div></div>
     </div>
     </div>
   </div>
@@ -395,7 +407,7 @@ airlock report --format html --out airlock-audit.html</div>
     <div><a href="https://pypi.org/project/agent-airlock-cli/" target="_blank" rel="noopener">PyPI</a> &middot; <a href="https://m8ven.ai/mcp/joe-shenouda/agent-airlock" target="_blank" rel="noopener">M8ven</a> &middot; MIT License</div>
   </div>
   <div class="wrap" style="display:block;border-top:1px solid rgba(159,180,199,.22);margin-top:22px;padding-top:16px;line-height:1.9">
-    <p style="margin:0"><strong>Also published on shenouda.nl:</strong> <a style="display:inline" href="https://www.shenouda.nl/threat-actor/">Threat Actor Intelligence Platform</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/comparison/">CTI Directory &amp; Pricing Explorer</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/cti-handbook/">Cyber Intel Handbook</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/cyber-intel-en/">The Epic CTI Handbook</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/2025-breach-audit/">2025 Global Corporate Breach Audit</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/cybersecurity-essentials/">Cybersecurity Essentials, Master Edition</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/red-blue-purple-team/">Red Blue Purple Teaming Strategy</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/zen-osi-model/">The ZEN OSI Model</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/index.html">Cyber Consult</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/joe-shenouda-consult/">Insights &amp; Advisory</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/projects/">All 174 projects</a></p>
+    <p style="margin:0"><strong>Also published on shenouda.nl:</strong> <a style="display:inline" href="https://www.shenouda.nl/threat-actor/">Threat Actor Intelligence Platform</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/comparison/">CTI Directory &amp; Pricing Explorer</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/cti-handbook/">Cyber Intel Handbook</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/cyber-intel-en/">The Epic CTI Handbook</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/2025-breach-audit/">2025 Global Corporate Breach Audit</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/cybersecurity-essentials/">Cybersecurity Essentials, Master Edition</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/red-blue-purple-team/">Red Blue Purple Teaming Strategy</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/zen-osi-model/">The ZEN OSI Model</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/index.html">Cyber Consult</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/joe-shenouda-consult/">Insights &amp; Advisory</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/projects/">All 213 projects</a></p>
   </div>
 </footer>
 </body>
